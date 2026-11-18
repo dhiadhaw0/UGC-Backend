@@ -1,0 +1,33 @@
+# Build
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs / local data
+*.log
+logs/
+
+# Python (ai-service, phase 8)
+__pycache__/
+*.pyc
+.venv/
+ai-service/artifacts/**/*.joblib
+
+# Claude Code local settings
+.claude/settings.local.json

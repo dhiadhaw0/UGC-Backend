@@ -1,0 +1,18 @@
+# Profil local : docker-compose (postgres, redis, minio, mailhog). Valeurs de développement uniquement.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/yougc}
+    username: ${DB_USER:yougc}
+    password: ${DB_PASSWORD:yougc}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+yougc:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5000,http://localhost:8081}
+
+logging:
+  level:
+    com.yougc: DEBUG

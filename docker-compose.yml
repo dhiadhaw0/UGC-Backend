@@ -1,0 +1,80 @@
+# Environnement local : PostgreSQL 16, Redis, MinIO (S3 compatible), MailHog (SMTP de test).
+# Valeurs par défaut = développement uniquement ; surchargez-les via un fichier .env (voir .env.example).
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yougc-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-yougc}
+      POSTGRES_USER: ${POSTGRES_USER:-yougc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yougc}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-yougc} -d ${POSTGRES_DB:-yougc}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: yougc-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: yougc-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-yougc-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-yougc-minio-secret}
+    ports:
+      - "9000:9000"   # API S3
+      - "9001:9001"   # console web
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Crée le bucket des fichiers au démarrage (une seule fois).
+  minio-init:
+    image: minio/mc:latest
+    container_name: yougc-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-yougc-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-yougc-minio-secret}
+      S3_BUCKET: ${S3_BUCKET:-yougc-files}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} &&
+      mc mb --ignore-existing local/$${S3_BUCKET} &&
+      echo bucket $${S3_BUCKET} ready
+      "
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: yougc-mailhog
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # interface web
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:

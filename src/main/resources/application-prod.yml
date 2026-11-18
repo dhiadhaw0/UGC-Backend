@@ -1,0 +1,29 @@
+# Profil production : aucune valeur par défaut, tout vient de l'environnement (gestionnaire de secrets).
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
+
+server:
+  forward-headers-strategy: framework
+
+springdoc:
+  swagger-ui:
+    enabled: false # le schéma /v3/api-docs reste publié pour générer le client Dart
+
+logging:
+  structured:
+    format:
+      console: ecs # logs JSON
+  level:
+    root: INFO

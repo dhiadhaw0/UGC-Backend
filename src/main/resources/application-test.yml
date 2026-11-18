@@ -1,0 +1,13 @@
+# Profil test : PostgreSQL et Redis viennent de Testcontainers (propriétés injectées par AbstractIntegrationTest).
+spring:
+  jpa:
+    show-sql: false
+
+yougc:
+  cors:
+    allowed-origins: http://localhost:3000
+
+logging:
+  level:
+    root: WARN
+    com.yougc: INFO

@@ -1,0 +1,59 @@
+# CLAUDE.md — YouGC backend
+
+Marketplace qui met en relation des marques et des créatifs (productions photo/vidéo structurées) et gère des
+campagnes UGC de 3 à 120 créateurs, avec paiement par escrow, chat, livraison de fichiers et service IA de matching.
+
+**Source de vérité : [docs/YOUGC_SPEC.md](docs/YOUGC_SPEC.md)** (modules, tables, énumérations, machines à états,
+endpoints, workflows). Lis-la avant toute phase. **Ne renomme aucune table, colonne, énumération ou endpoint de la
+spec.** Si tu dois dévier ou si la spec est ambiguë : dis-le et pose la question avant de coder.
+
+## Stack imposée
+- Java 21, Spring Boot 3.5, Maven (wrapper `./mvnw`), monolithe modulaire, package racine `com.yougc`.
+- PostgreSQL 16 + Flyway (`src/main/resources/db/migration/V{n}__*.sql`), Spring Data JPA, Redis, MapStruct.
+  **Lombok interdit** (records et constructeurs).
+- Spring Security + JWT (accès 15 min, refresh avec rotation), Bean Validation, springdoc-openapi.
+- Stripe Connect (mode test), stockage S3 compatible (MinIO en local), WebSocket STOMP (chat), Resilience4j.
+- Tests : JUnit 5, Mockito, Testcontainers (PostgreSQL, Redis), WireMock, ArchUnit.
+- docker-compose : postgres, redis, minio, mailhog.
+
+## Règles de code
+1. Chaque module a les sous-packages `domain`, `repository`, `service`, `web`, `event`. Un module ne lit jamais les
+   repositories d'un autre : il passe par un service ou un événement (imposé par `ArchitectureTest`).
+2. Jamais d'entité JPA dans une réponse d'API : DTO en `record` + MapStruct.
+3. Les changements de statut passent **uniquement** par les classes `StateMachine` du module ; toute transition
+   interdite lève `IllegalStateTransitionException` ; chaque transition écrit son historique.
+4. Argent : `BigDecimal`/`Money`, `NUMERIC(12,2)`, jamais `double`. Toute opération financière est transactionnelle,
+   idempotente et écrit des lignes dans `ledger_entries`.
+5. Erreurs d'API au format RFC 7807 (`application/problem+json`, via `ApiError` / `GlobalExceptionHandler`). Toutes les
+   entrées sont validées. Les contrôles d'accès vérifient le rôle **ET** le propriétaire de la ressource.
+6. Aucun secret dans le dépôt : variables d'environnement + `.env.example`.
+7. Chaque fonctionnalité est livrée avec ses tests (unitaires + intégration). Une phase n'est terminée que si
+   `./mvnw verify` passe.
+8. Paramètres métier (délais, commission, plafond de révisions) dans la table `platform_settings`
+   (via `PlatformSettingsService`), jamais en dur.
+
+Conventions : tables à clé `id UUID`, `created_at`/`updated_at` TIMESTAMPTZ, `version BIGINT` sur les tables
+financières et de booking (`VersionedEntity`), `deleted_at` (pas de suppression physique), énumérations en
+`VARCHAR` + `CHECK`, `@Enumerated(EnumType.STRING)`. Injection par constructeur uniquement. Horloge injectée
+(`java.time.Clock`) pour tout ce qui dépend du temps.
+
+## Commandes
+
+| Action | Commande |
+|---|---|
+| Infra locale (postgres, redis, minio, mailhog) | `docker compose up -d` |
+| Arrêter l'infra | `docker compose down` (`-v` pour effacer les données) |
+| Lancer l'app (profil `local`) | `./mvnw spring-boot:run` |
+| Tests unitaires seuls (`*Test`) | `./mvnw test` |
+| Tout : unitaires + intégration (`*IT`) | `./mvnw verify` (Docker requis pour Testcontainers) |
+| Un test d'intégration | `./mvnw verify -Dit.test=HealthControllerIT` |
+| Compiler sans tests | `./mvnw -DskipTests package` |
+
+- Swagger UI : <http://localhost:8080/swagger-ui.html> · OpenAPI : `/v3/api-docs` · Health : `/api/v1/health`
+- MinIO console : <http://localhost:9001> · MailHog : <http://localhost:8025>
+- Profils : `local` (défaut), `test` (Testcontainers), `prod` (tout vient de l'environnement).
+
+## Méthode de travail
+- Travail phase par phase (voir sections 12-13 de la spec). Au début de chaque phase : plan de 10 lignes max.
+- À la fin de chaque phase : ce qui est fait, ce qui reste, décisions prises, puis un commit clair.
+- Relire soi-même les migrations Flyway et le code de paiement.
