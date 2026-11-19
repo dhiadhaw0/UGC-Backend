@@ -92,6 +92,28 @@ public class BudgetService {
         return estimateTeamCost(lines);
     }
 
+    /** Un rôle et le nombre de personnes (équipe type d'une taille de campagne par exemple). */
+    public record RoleQuantity(CreativeRole role, int quantity) {
+    }
+
+    /** Coût d'une équipe type au plus bas des tarifs du palier. */
+    @Transactional(readOnly = true)
+    public Money minimumCost(Collection<RoleQuantity> roles, BudgetTier tier) {
+        return cost(roles, r -> rangeFor(r.role(), tier).map(RateRange::getMinRate).orElse(BigDecimal.ZERO));
+    }
+
+    /** Coût d'une équipe type au milieu des fourchettes du palier. */
+    @Transactional(readOnly = true)
+    public Money midpointCost(Collection<RoleQuantity> roles, BudgetTier tier) {
+        return cost(roles, r -> rangeFor(r.role(), tier)
+                .map(x -> x.getMinRate().add(x.getMaxRate()).divide(BigDecimal.valueOf(2), 2, java.math.RoundingMode.HALF_UP))
+                .orElse(BigDecimal.ZERO));
+    }
+
+    private Money cost(Collection<RoleQuantity> roles, java.util.function.Function<RoleQuantity, BigDecimal> rate) {
+        return estimateTeamCost(roles.stream().map(r -> new TeamLine(r.role(), r.quantity(), rate.apply(r))).toList());
+    }
+
     private BigDecimal minRate(CreativeRole role, BudgetTier tier) {
         return rangeFor(role, tier).map(RateRange::getMinRate).orElse(BigDecimal.ZERO);
     }

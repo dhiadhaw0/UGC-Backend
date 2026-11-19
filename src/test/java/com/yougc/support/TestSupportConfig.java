@@ -3,6 +3,7 @@ package com.yougc.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @TestConfiguration
 public class TestSupportConfig {
@@ -17,5 +18,10 @@ public class TestSupportConfig {
     @Primary
     public RecordingEmailSender recordingEmailSender() {
         return new RecordingEmailSender();
+    }
+
+    @Bean
+    public TestData testData(JdbcTemplate jdbc) {
+        return new TestData(jdbc);
     }
 }

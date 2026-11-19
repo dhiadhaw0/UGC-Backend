@@ -34,6 +34,9 @@ public abstract class AbstractApiTest extends AbstractIntegrationTest {
     @Autowired
     protected UserService userService;
 
+    @Autowired
+    protected TestData testData;
+
     /** Compte connecté : jetons + identifiants. */
     public record Account(UUID userId, String email, String accessToken, String refreshToken) {
     }

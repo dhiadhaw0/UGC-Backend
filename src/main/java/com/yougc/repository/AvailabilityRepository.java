@@ -13,6 +13,12 @@ public interface AvailabilityRepository extends JpaRepository<CreatorAvailabilit
 
     List<CreatorAvailability> findByCreatorIdOrderByStartDateAsc(UUID creatorId);
 
+    /** Le créateur a-t-il une période BLOCKED qui chevauche [from, to] ? */
+    @Query("select count(a) > 0 from CreatorAvailability a where a.creatorId = :creatorId "
+            + "and a.kind = com.yougc.enums.AvailabilityKind.BLOCKED and a.startDate <= :to and a.endDate >= :from")
+    boolean isBlocked(@Param("creatorId") UUID creatorId, @Param("from") java.time.LocalDate from,
+                      @Param("to") java.time.LocalDate to);
+
     /** Le calendrier est une donnée opérationnelle remplacée en bloc (pas une donnée métier à conserver). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from CreatorAvailability a where a.creatorId = :creatorId")

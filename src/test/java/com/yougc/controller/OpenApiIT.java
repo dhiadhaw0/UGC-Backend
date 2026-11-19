@@ -9,7 +9,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** La documentation OpenAPI affiche tous les endpoints des phases 1 et 2 (et sert à générer le client Dart). */
+/** La documentation OpenAPI affiche tous les endpoints des phases 1 à 3 (et sert à générer le client Dart). */
 class OpenApiIT extends AbstractApiTest {
 
     private static final List<String> EXPECTED = List.of(
@@ -27,6 +27,10 @@ class OpenApiIT extends AbstractApiTest {
             "GET /api/v1/rate-ranges",
             "POST /api/v1/briefs", "GET /api/v1/briefs", "GET /api/v1/briefs/{id}", "PUT /api/v1/briefs/{id}",
             "POST /api/v1/briefs/{id}/submit",
+            "GET /api/v1/briefs/{briefId}/suggested-teams", "POST /api/v1/briefs/{briefId}/suggested-teams/{teamId}/select",
+            "POST /api/v1/briefs/{briefId}/team", "GET /api/v1/briefs/{briefId}/campaign-proposals",
+            "POST /api/v1/briefs/{briefId}/campaign-proposals/{proposalId}/select",
+            "GET /api/v1/admin/briefs", "POST /api/v1/admin/briefs/{briefId}/curated-teams",
             "GET /api/v1/health");
 
     @Test

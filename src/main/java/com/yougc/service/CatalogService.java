@@ -76,6 +76,12 @@ public class CatalogService {
         return productionTypes.findById(id);
     }
 
+    /** Entités des tailles de campagne (pour les autres services). */
+    @Transactional(readOnly = true)
+    public List<CampaignSizeSpec> listCampaignSpecs() {
+        return campaignSizes.findAllByOrderByMinBudgetAsc();
+    }
+
     @Transactional(readOnly = true)
     public Optional<CampaignSizeSpec> findCampaignSize(CampaignSize size) {
         return campaignSizes.findBySize(size);
