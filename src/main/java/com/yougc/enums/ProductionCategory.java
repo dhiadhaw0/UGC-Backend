@@ -1,0 +1,5 @@
+package com.yougc.enums;
+
+public enum ProductionCategory {
+    PHOTO_PRODUCTION, VIDEO_PRODUCTION, PODCAST_INTERVIEW, UGC_CONTENT, EVENT_COVERAGE, CAMPAIGN_PRODUCTION
+}

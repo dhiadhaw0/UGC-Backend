@@ -9,7 +9,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** La documentation OpenAPI affiche tous les endpoints de la phase 1 (et sert à générer le client Dart). */
+/** La documentation OpenAPI affiche tous les endpoints des phases 1 et 2 (et sert à générer le client Dart). */
 class OpenApiIT extends AbstractApiTest {
 
     private static final List<String> EXPECTED = List.of(
@@ -23,10 +23,14 @@ class OpenApiIT extends AbstractApiTest {
             "POST /api/v1/creators/me/portfolio/presign", "POST /api/v1/creators/me/portfolio",
             "DELETE /api/v1/creators/me/portfolio/{itemId}", "PUT /api/v1/creators/me/availability",
             "GET /api/v1/admin/creators", "POST /api/v1/admin/creators/{id}/verify",
+            "GET /api/v1/production-types", "GET /api/v1/production-types/{id}", "GET /api/v1/campaign-sizes",
+            "GET /api/v1/rate-ranges",
+            "POST /api/v1/briefs", "GET /api/v1/briefs", "GET /api/v1/briefs/{id}", "PUT /api/v1/briefs/{id}",
+            "POST /api/v1/briefs/{id}/submit",
             "GET /api/v1/health");
 
     @Test
-    void everyPhaseOneEndpointIsDocumented() throws Exception {
+    void everyEndpointIsDocumented() throws Exception {
         JsonNode docs = body(getJson("/v3/api-docs", null).andExpect(status().isOk()));
 
         for (String endpoint : EXPECTED) {

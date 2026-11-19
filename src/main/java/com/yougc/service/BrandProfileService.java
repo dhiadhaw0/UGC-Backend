@@ -30,6 +30,12 @@ public class BrandProfileService {
         return mapper.toView(find(userId));
     }
 
+    /** Id du profil marque de l'utilisateur connecté (pour que les autres services filtrent par propriétaire). */
+    @Transactional(readOnly = true)
+    public UUID brandIdOf(UUID userId) {
+        return find(userId).getId();
+    }
+
     @Transactional
     public BrandView update(UUID userId, BrandUpdate cmd) {
         Brand brand = find(userId);

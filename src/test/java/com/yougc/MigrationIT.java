@@ -36,4 +36,21 @@ class MigrationIT extends AbstractIntegrationTest {
 
         assertThat(version).startsWith("16");
     }
+
+    @Test
+    void referenceDataIsLoadedAtStartup() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM production_types", Integer.class)).isEqualTo(14);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM campaign_sizes", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rate_ranges", Integer.class)).isEqualTo(33);
+    }
+
+    @Test
+    void enumColumnsAreProtectedByCheckConstraints() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO rate_ranges (role, budget_tier, min_rate, max_rate) VALUES ('WIZARD', 'STANDARD', 1, 2)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO rate_ranges (role, budget_tier, min_rate, max_rate) VALUES ('MODEL', 'STANDARD', 500, 100)"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
 }

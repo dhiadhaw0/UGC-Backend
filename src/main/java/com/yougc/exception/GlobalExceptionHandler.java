@@ -56,6 +56,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ApiError.of(ex.getStatus(), ex.getCode(), ex.getMessage());
     }
 
+    @ExceptionHandler(RuleViolationException.class)
+    ProblemDetail handleRuleViolation(RuleViolationException ex) {
+        ProblemDetail problem = ApiError.of(HttpStatus.UNPROCESSABLE_ENTITY, ex.getCode(), ex.getMessage());
+        problem.setProperty("errors", ex.getViolations());
+        return problem;
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException ex) {
         return ApiError.of(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", ex.getMessage());
