@@ -1,0 +1,306 @@
+package com.yougc.service;
+
+import com.yougc.dto.Actor;
+import com.yougc.dto.PaymentDtos.RefundView;
+import com.yougc.entity.Payment;
+import com.yougc.entity.PaymentSplit;
+import com.yougc.entity.Refund;
+import com.yougc.entity.CreatorPayoutAccount;
+import com.yougc.enums.BookingStatus;
+import com.yougc.enums.LedgerAccount;
+import com.yougc.enums.PaymentStatus;
+import com.yougc.enums.RefundStatus;
+import com.yougc.enums.SplitStatus;
+import com.yougc.event.PaymentEvents.EscrowReleasedEvent;
+import com.yougc.event.PaymentEvents.PaymentRefundedEvent;
+import com.yougc.exception.ApiException;
+import com.yougc.exception.ConflictException;
+import com.yougc.exception.ResourceNotFoundException;
+import com.yougc.repository.PaymentRepository;
+import com.yougc.repository.PaymentSplitRepository;
+import com.yougc.repository.RefundRepository;
+import com.yougc.service.StripeGateway.RefundData;
+import com.yougc.service.StripeGateway.TransferData;
+import com.yougc.util.Cents;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Séquestre (escrow) : libération par créateur, remboursements, annulations. C'est le code le plus sensible du
+ * projet. Règles :
+ * <ul>
+ *   <li>toute opération verrouille le paiement (verrou pessimiste) : deux libérations simultanées ne passent pas deux fois ;</li>
+ *   <li>toute opération est dans UNE transaction avec ses écritures du grand livre, qui doit rester équilibré ;</li>
+ *   <li>chaque appel Stripe porte une clé d'idempotence stable : rejouer après une panne ne crée jamais un 2e transfert ;</li>
+ *   <li>l'argent déjà libéré n'est jamais remboursable depuis le séquestre.</li>
+ * </ul>
+ */
+@Service
+public class EscrowService {
+
+    private static final Logger log = LoggerFactory.getLogger(EscrowService.class);
+
+    /** Résultat d'une libération ; {@code released=false} quand la part l'était déjà (appel rejoué). */
+    public record ReleaseResult(boolean released, UUID splitId, BigDecimal netAmount, BigDecimal platformFee,
+                                String transferId, boolean allReleased) {
+    }
+
+    private final PaymentRepository payments;
+    private final PaymentSplitRepository splits;
+    private final RefundRepository refunds;
+    private final PayoutAccountService payouts;
+    private final StripeGateway stripe;
+    private final LedgerService ledger;
+    private final PaymentStateMachine machine;
+    private final BookingService bookings;
+    private final PlatformSettingsService settings;
+    private final IdempotencyService idempotency;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
+                         PayoutAccountService payouts, StripeGateway stripe, LedgerService ledger,
+                         PaymentStateMachine machine, BookingService bookings, PlatformSettingsService settings,
+                         IdempotencyService idempotency, ApplicationEventPublisher events, Clock clock) {
+        this.payments = payments;
+        this.splits = splits;
+        this.refunds = refunds;
+        this.payouts = payouts;
+        this.stripe = stripe;
+        this.ledger = ledger;
+        this.machine = machine;
+        this.bookings = bookings;
+        this.settings = settings;
+        this.idempotency = idempotency;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    // ------------------------------------------------------------------ libération
+
+    /**
+     * Libère la part d'un créateur : transfert Stripe vers son compte connecté (montant − commission), écritures
+     * ESCROW → CREATOR et ESCROW → PLATFORM. Appelé à l'approbation de ses livrables (phase 6).
+     */
+    @Transactional
+    public ReleaseResult release(UUID bookingId, UUID creatorId) {
+        Payment payment = lockedPaymentOf(bookingId);
+        PaymentSplit split = splits.findByPaymentIdAndCreatorId(payment.getId(), creatorId)
+                .orElseThrow(() -> new ResourceNotFoundException("payment split of creator", creatorId));
+        if (split.getStatus() == SplitStatus.RELEASED) {
+            return new ReleaseResult(false, split.getId(), split.netAmount(), split.getPlatformFee(),
+                    split.getStripeTransferId(), payment.getStatus() == PaymentStatus.RELEASED);
+        }
+        if (split.getStatus() == SplitStatus.REFUNDED) {
+            throw new ConflictException("SPLIT_REFUNDED", "This share was refunded to the brand");
+        }
+        if (payment.getStatus() != PaymentStatus.ESCROWED && payment.getStatus() != PaymentStatus.PARTIALLY_RELEASED) {
+            throw new ConflictException("PAYMENT_NOT_RELEASABLE", "Funds cannot be released (payment is " + payment.getStatus() + ")");
+        }
+        BookingStatus bookingStatus = bookings.statusOf(bookingId);
+        if (bookingStatus == BookingStatus.CANCELLED || bookingStatus == BookingStatus.DISPUTED) {
+            throw new ConflictException("FUNDS_FROZEN", "Funds are frozen while the booking is " + bookingStatus);
+        }
+        CreatorPayoutAccount account = payouts.accountOf(creatorId).filter(CreatorPayoutAccount::isPayoutsEnabled)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
+                        "The creator has not finished the payout onboarding; funds stay in escrow"));
+
+        BigDecimal fee = split.getAmount().multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal net = split.getAmount().subtract(fee);
+        String transferId = null;
+        if (net.signum() > 0) {
+            TransferData transfer = stripe.createTransfer(Cents.of(net), payment.getCurrency(), account.getStripeAccountId(),
+                    "booking_" + bookingId,
+                    Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
+                            "creator_id", creatorId.toString()),
+                    "release-" + split.getId());
+            transferId = transfer.id();
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.CREATOR, net, "Release to creator " + creatorId);
+        }
+        if (fee.signum() > 0) {
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.PLATFORM, fee, "Platform commission");
+        }
+        split.markReleased(fee, transferId, clock.instant());
+        splits.flush();
+
+        boolean allReleased = splits.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).stream()
+                .noneMatch(s -> s.getStatus() == SplitStatus.PENDING);
+        if (allReleased) {
+            machine.transition(payment, PaymentStatus.RELEASED);
+        } else if (payment.getStatus() == PaymentStatus.ESCROWED) {
+            machine.transition(payment, PaymentStatus.PARTIALLY_RELEASED);
+        }
+        payments.flush();
+        ledger.assertBalanced(payment.getId());
+        events.publishEvent(new EscrowReleasedEvent(bookingId, payment.getId(), creatorId, allReleased));
+        return new ReleaseResult(true, split.getId(), net, fee, transferId, allReleased);
+    }
+
+    // ------------------------------------------------------------------ remboursement (admin)
+
+    /** Remboursement total (sans montant) ou partiel de ce qui reste en séquestre. Clé d'idempotence obligatoire. */
+    @Transactional
+    public RefundView refund(Actor actor, UUID bookingId, BigDecimal requested, String reason, String idempotencyKey) {
+        if (!actor.isAdmin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Only an administrator can refund a payment");
+        }
+        return idempotency.execute(actor.userId(), "payment.refund", idempotencyKey,
+                IdempotencyService.hashOf(bookingId, requested, reason), RefundView.class,
+                () -> doRefund(actor, bookingId, requested, reason, idempotencyKey));
+    }
+
+    private RefundView doRefund(Actor actor, UUID bookingId, BigDecimal requested, String reason, String idempotencyKey) {
+        Payment payment = lockedPaymentOf(bookingId);
+        if (payment.getStatus() != PaymentStatus.ESCROWED && payment.getStatus() != PaymentStatus.PARTIALLY_RELEASED) {
+            throw new ConflictException("PAYMENT_NOT_REFUNDABLE", "Only funds still in escrow can be refunded (payment is "
+                    + payment.getStatus() + ")");
+        }
+        List<PaymentSplit> pending = pendingSplits(payment);
+        BigDecimal balance = sum(pending);
+        if (balance.signum() == 0) {
+            throw new ConflictException("NOTHING_TO_REFUND", "No funds remain in escrow");
+        }
+        BigDecimal amount = requested != null ? requested.setScale(2, RoundingMode.UNNECESSARY) : balance;
+        if (amount.compareTo(balance) > 0) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_EXCEEDS_BALANCE",
+                    "The refund (" + amount + ") exceeds the funds still in escrow (" + balance + ")");
+        }
+        RefundData stripeRefund = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(amount),
+                Map.of("payment_id", payment.getId().toString()), "refund-" + payment.getId() + "-" + idempotencyKey);
+        RefundStatus status = refundStatus(stripeRefund);
+        if (status == RefundStatus.FAILED) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_FAILED", "The payment provider could not refund this payment");
+        }
+        Refund saved = refunds.save(new Refund(payment.getId(), amount, payment.getCurrency(), reason,
+                stripeRefund.id(), status, actor.userId()));
+        ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.BRAND, amount, "Refund to brand");
+
+        boolean full = amount.compareTo(balance) == 0;
+        if (full) {
+            pending.forEach(PaymentSplit::markRefunded);
+        } else {
+            reduceProportionally(pending, amount, balance);
+        }
+        splits.flush();
+        if (sum(pendingSplits(payment)).signum() == 0) {
+            machine.transition(payment, PaymentStatus.REFUNDED);
+        }
+        payments.flush();
+        ledger.assertBalanced(payment.getId());
+        events.publishEvent(new PaymentRefundedEvent(bookingId, payment.getId(), amount, full));
+        return new RefundView(saved.getId(), saved.getAmount(), saved.getCurrency(), saved.getReason(), saved.getStatus(), saved.getCreatedAt());
+    }
+
+    /** Remboursement partiel : chaque part encore en séquestre diminue au prorata (le dernier absorbe l'arrondi). */
+    private static void reduceProportionally(List<PaymentSplit> pending, BigDecimal refund, BigDecimal balance) {
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < pending.size(); i++) {
+            PaymentSplit s = pending.get(i);
+            BigDecimal share = i == pending.size() - 1
+                    ? refund.subtract(allocated)
+                    : refund.multiply(s.getAmount()).divide(balance, 2, RoundingMode.DOWN);
+            allocated = allocated.add(share);
+            BigDecimal remaining = s.getAmount().subtract(share);
+            if (remaining.signum() == 0) {
+                s.markRefunded();
+            } else {
+                s.reduceTo(remaining);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ annulation du booking
+
+    /**
+     * Annulation du booking : paiement non abouti → PaymentIntent annulé ; fonds en séquestre → remboursés moins les
+     * frais de traitement ({@code cancellation_processing_fee_percent}, retenus par la plateforme).
+     */
+    @Transactional
+    public void onBookingCancelled(UUID bookingId) {
+        var found = payments.findActiveIdByBookingId(bookingId);
+        if (found.isEmpty()) {
+            return;
+        }
+        Payment payment = payments.findByIdForUpdate(found.get()).orElseThrow();
+        if (payment.getStatus() == PaymentStatus.PENDING) {
+            if (payment.getStripePaymentIntentId() != null) {
+                stripe.cancelPaymentIntent(payment.getStripePaymentIntentId(), "cancel-" + payment.getId());
+            }
+            machine.transition(payment, PaymentStatus.FAILED);
+        } else if (payment.getStatus() == PaymentStatus.ESCROWED || payment.getStatus() == PaymentStatus.PARTIALLY_RELEASED) {
+            refundRemaining(payment, settings.getDecimal(PlatformSettingsService.Keys.CANCELLATION_FEE_PERCENT),
+                    "Booking cancelled");
+        }
+    }
+
+    /** Paiement arrivé alors que le booking n'est plus payable : remboursement intégral, sans frais. */
+    @Transactional
+    public void refundAllBecauseBookingIsNotPayable(UUID paymentId) {
+        Payment payment = payments.findByIdForUpdate(paymentId).orElseThrow();
+        refundRemaining(payment, BigDecimal.ZERO, "Booking no longer payable");
+    }
+
+    private void refundRemaining(Payment payment, BigDecimal feePercent, String reason) {
+        List<PaymentSplit> pending = pendingSplits(payment);
+        BigDecimal balance = sum(pending);
+        BigDecimal fee = balance.multiply(feePercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal refundAmount = balance.subtract(fee);
+        if (refundAmount.signum() > 0) {
+            RefundData r = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(refundAmount),
+                    Map.of("payment_id", payment.getId().toString(), "reason", reason), "cancel-refund-" + payment.getId());
+            if (refundStatus(r) == RefundStatus.FAILED) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_FAILED", "The payment provider could not refund this payment");
+            }
+            refunds.save(new Refund(payment.getId(), refundAmount, payment.getCurrency(), reason, r.id(), refundStatus(r), null));
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.BRAND, refundAmount, reason);
+        }
+        if (fee.signum() > 0) {
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.PLATFORM, fee, "Cancellation processing fee");
+        }
+        pending.forEach(PaymentSplit::markRefunded);
+        splits.flush();
+        machine.transition(payment, PaymentStatus.REFUNDED);
+        payments.flush();
+        ledger.assertBalanced(payment.getId());
+        events.publishEvent(new PaymentRefundedEvent(payment.getBookingId(), payment.getId(), refundAmount, true));
+        log.info("Refunded {} of payment {} ({}), kept {} as processing fee", refundAmount, payment.getId(), reason, fee);
+    }
+
+    // ------------------------------------------------------------------ utilitaires
+
+    /** Verrou posé avant tout chargement de l'entité (voir PaymentRepository.findActiveIdByBookingId). */
+    private Payment lockedPaymentOf(UUID bookingId) {
+        UUID paymentId = payments.findActiveIdByBookingId(bookingId)
+                .orElseThrow(() -> new ConflictException("NO_PAYMENT", "This booking has no payment"));
+        return payments.findByIdForUpdate(paymentId).orElseThrow();
+    }
+
+    private List<PaymentSplit> pendingSplits(Payment payment) {
+        return splits.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).stream()
+                .filter(s -> s.getStatus() == SplitStatus.PENDING).toList();
+    }
+
+    private static BigDecimal sum(List<PaymentSplit> list) {
+        return list.stream().map(PaymentSplit::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static RefundStatus refundStatus(RefundData r) {
+        return switch (r.status()) {
+            case "succeeded" -> RefundStatus.SUCCEEDED;
+            case "failed", "canceled" -> RefundStatus.FAILED;
+            default -> RefundStatus.PENDING;
+        };
+    }
+}

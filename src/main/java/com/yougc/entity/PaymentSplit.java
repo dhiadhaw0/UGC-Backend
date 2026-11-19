@@ -1,0 +1,109 @@
+package com.yougc.entity;
+
+import com.yougc.enums.SplitStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+/** Part d'un créateur dans un paiement : libérée à l'approbation de ses livrables (commission retenue). */
+@Entity
+@Table(name = "payment_splits")
+@SQLRestriction("deleted_at is null")
+public class PaymentSplit extends VersionedEntity {
+
+    @Column(name = "payment_id", nullable = false, updatable = false)
+    private UUID paymentId;
+
+    @Column(name = "creator_id", nullable = false, updatable = false)
+    private UUID creatorId;
+
+    @Column(name = "booking_member_id", nullable = false, updatable = false)
+    private UUID bookingMemberId;
+
+    @Column(name = "amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal amount;
+
+    @Column(name = "platform_fee", nullable = false, precision = 12, scale = 2)
+    private BigDecimal platformFee = BigDecimal.ZERO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private SplitStatus status = SplitStatus.PENDING;
+
+    @Column(name = "stripe_transfer_id")
+    private String stripeTransferId;
+
+    @Column(name = "released_at")
+    private Instant releasedAt;
+
+    protected PaymentSplit() {
+        // JPA
+    }
+
+    public PaymentSplit(UUID paymentId, UUID creatorId, UUID bookingMemberId, BigDecimal amount) {
+        this.paymentId = paymentId;
+        this.creatorId = creatorId;
+        this.bookingMemberId = bookingMemberId;
+        this.amount = amount;
+    }
+
+    /** Montant net versé au créateur. */
+    public BigDecimal netAmount() {
+        return amount.subtract(platformFee);
+    }
+
+    public void markReleased(BigDecimal fee, String transferId, Instant at) {
+        this.platformFee = fee;
+        this.stripeTransferId = transferId;
+        this.releasedAt = at;
+        this.status = SplitStatus.RELEASED;
+    }
+
+    public void markRefunded() {
+        this.status = SplitStatus.REFUNDED;
+    }
+
+    /** Remboursement partiel : la part encore en séquestre diminue. */
+    public void reduceTo(BigDecimal newAmount) {
+        this.amount = newAmount;
+    }
+
+    public UUID getPaymentId() {
+        return paymentId;
+    }
+
+    public UUID getCreatorId() {
+        return creatorId;
+    }
+
+    public UUID getBookingMemberId() {
+        return bookingMemberId;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public BigDecimal getPlatformFee() {
+        return platformFee;
+    }
+
+    public SplitStatus getStatus() {
+        return status;
+    }
+
+    public String getStripeTransferId() {
+        return stripeTransferId;
+    }
+
+    public Instant getReleasedAt() {
+        return releasedAt;
+    }
+}

@@ -22,13 +22,31 @@ public class TestData {
         UUID userId = jdbc.queryForObject("""
                 INSERT INTO users (email, password_hash, user_type, first_name, email_verified)
                 VALUES (?, 'x', 'CREATOR', 'Fixture', TRUE) RETURNING id""", UUID.class, "fx-" + suffix + "@test.yougc.com");
-        return jdbc.queryForObject("""
+        UUID creatorId = jdbc.queryForObject("""
                 INSERT INTO creators (user_id, display_name, username, primary_role, location, country, budget_tier,
                                       rate_min, rate_max, is_available, verification_status, rating_avg, rating_count)
                 VALUES (?, ?, ?, ?, ?, 'FR', ?, ?, ?, ?, ?, ?, ?) RETURNING id""", UUID.class,
                 userId, "Fixture " + role + " " + suffix, "fx_" + suffix, role, location, tier,
                 BigDecimal.valueOf(rateMin), BigDecimal.valueOf(rateMax), available,
                 verified ? "VERIFIED" : "PENDING", BigDecimal.valueOf(rating), ratingCount);
+        // compte Stripe Connect prêt : sans lui, un créateur n'est ni proposé ni invité
+        jdbc.update("""
+                INSERT INTO creator_payout_accounts (creator_id, stripe_account_id, onboarding_status, charges_enabled,
+                                                     payouts_enabled, details_submitted)
+                VALUES (?, ?, 'COMPLETE', TRUE, TRUE, TRUE)""", creatorId, "acct_fx_" + suffix);
+        return creatorId;
+    }
+
+    public String stripeAccountOf(UUID creatorId) {
+        return jdbc.queryForObject("SELECT stripe_account_id FROM creator_payout_accounts WHERE creator_id = ?", String.class, creatorId);
+    }
+
+    public void setPayouts(UUID creatorId, boolean enabled) {
+        jdbc.update("UPDATE creator_payout_accounts SET payouts_enabled = ? WHERE creator_id = ?", enabled, creatorId);
+    }
+
+    public void removePayoutAccount(UUID creatorId) {
+        jdbc.update("DELETE FROM creator_payout_accounts WHERE creator_id = ?", creatorId);
     }
 
     public UUID verified(String role, String tier, String location, double rate, double rating) {

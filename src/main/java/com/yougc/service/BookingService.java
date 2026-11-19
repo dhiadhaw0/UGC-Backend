@@ -7,6 +7,8 @@ import com.yougc.dto.BookingDtos.BookingView;
 import com.yougc.dto.BookingDtos.CreateBookingRequest;
 import com.yougc.dto.BookingDtos.StatusHistoryView;
 import com.yougc.dto.PageResponse;
+import com.yougc.dto.PaymentDtos.BookingPaymentInfo;
+import com.yougc.dto.PaymentDtos.MemberShare;
 import com.yougc.entity.Booking;
 import com.yougc.entity.BookingMember;
 import com.yougc.entity.Brief;
@@ -99,6 +101,7 @@ public class BookingService {
     private final IdempotencyService idempotency;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final PayoutAccountService payouts;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, BookingMemberRepository members,
@@ -109,7 +112,8 @@ public class BookingService {
                           MatchingService matching, BookingStateMachine bookingMachine,
                           BookingMemberStateMachine memberMachine, BriefStateMachine briefMachine,
                           PlatformSettingsService settings, IdempotencyService idempotency,
-                          ApplicationEventPublisher events, TransactionTemplate tx, Clock clock) {
+                          ApplicationEventPublisher events, TransactionTemplate tx, PayoutAccountService payouts,
+                          Clock clock) {
         this.bookings = bookings;
         this.members = members;
         this.history = history;
@@ -129,6 +133,7 @@ public class BookingService {
         this.idempotency = idempotency;
         this.events = events;
         this.tx = tx;
+        this.payouts = payouts;
         this.clock = clock;
     }
 
@@ -170,6 +175,11 @@ public class BookingService {
             return existing.get();
         }
         List<Seed> seeds = teamId != null ? seedsFromTeam(brief, teamId) : seedsFromCampaign(brief, campaignProposalId);
+        Set<UUID> payable = payouts.payableOf(seeds.stream().map(Seed::creatorId).toList());
+        if (seeds.stream().anyMatch(s -> !payable.contains(s.creatorId()))) {
+            throw new BusinessRuleException("CREATOR_NOT_PAYABLE",
+                    "A creator of this team has not finished the payout onboarding and cannot be invited");
+        }
 
         BigDecimal total = seeds.stream().map(Seed::rate).reduce(BigDecimal.ZERO, BigDecimal::add);
         Booking booking = bookings.saveAndFlush(new Booking(brief.getId(), brief.getBrandId(), teamId, campaignProposalId,
@@ -257,7 +267,11 @@ public class BookingService {
 
     /** Admin ; marque propriétaire ; ou créateur membre du booking. Sinon 404 (on ne révèle pas son existence). */
     private Booking accessible(Actor actor, UUID bookingId) {
-        Booking booking = bookings.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("booking", bookingId));
+        return checkAccess(actor, bookings.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("booking", bookingId)));
+    }
+
+    private Booking checkAccess(Actor actor, Booking booking) {
+        UUID bookingId = booking.getId();
         if (actor.isAdmin()) {
             return booking;
         }
@@ -433,13 +447,60 @@ public class BookingService {
         return view(booking, actor);
     }
 
+    /**
+     * Le verrou est posé AVANT tout chargement de l'entité : sinon Hibernate garderait l'état (et la version) lus
+     * avant le verrou, et un changement concurrent provoquerait un conflit de version au lieu d'attendre.
+     */
     private Booking accessibleLocked(Actor actor, UUID bookingId) {
-        accessible(actor, bookingId);
-        return lock(bookingId);
+        return checkAccess(actor, lock(bookingId));
     }
 
     private Booking lock(UUID bookingId) {
         return bookings.findByIdForUpdate(bookingId).orElseThrow(() -> new ResourceNotFoundException("booking", bookingId));
+    }
+
+    // ------------------------------------------------------------------ paiement (phase 5)
+
+    /** Informations de paiement d'un booking : marque propriétaire ou admin uniquement. */
+    @Transactional(readOnly = true)
+    public BookingPaymentInfo paymentInfo(Actor actor, UUID bookingId) {
+        return paymentInfoOf(actor, bookingId, false);
+    }
+
+    /** Idem, mais verrouille le booking : sérialise la création du paiement (jamais deux paiements concurrents). */
+    @Transactional
+    public BookingPaymentInfo paymentInfoForUpdate(Actor actor, UUID bookingId) {
+        return paymentInfoOf(actor, bookingId, true);
+    }
+
+    private BookingPaymentInfo paymentInfoOf(Actor actor, UUID bookingId, boolean forUpdate) {
+        if (actor.isCreator()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Only the brand pays a booking");
+        }
+        Booking b = forUpdate ? accessibleLocked(actor, bookingId) : accessible(actor, bookingId);
+        boolean ready = b.getStatus() == BookingStatus.PENDING && allAccepted(b);
+        return new BookingPaymentInfo(b.getId(), b.getBrandId(), b.getTotalCost(), b.getPlatformFee(), b.getCurrency(),
+                b.getStatus(), ready);
+    }
+
+    /** Parts des membres actifs (ceux qui ont accepté) : base des payment_splits. */
+    @Transactional(readOnly = true)
+    public List<MemberShare> acceptedShares(UUID bookingId) {
+        return members.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
+                .filter(m -> m.getInviteStatus() == MemberInviteStatus.ACCEPTED)
+                .map(m -> new MemberShare(m.getId(), m.getCreatorId(), m.getRate())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatus statusOf(UUID bookingId) {
+        return bookings.findById(bookingId).map(Booking::getStatus)
+                .orElseThrow(() -> new ResourceNotFoundException("booking", bookingId));
+    }
+
+    /** Le créateur est-il membre de ce booking ? (accès à sa part de paiement) */
+    @Transactional(readOnly = true)
+    public boolean isMember(UUID bookingId, UUID creatorId) {
+        return members.existsByBookingIdAndCreatorId(bookingId, creatorId);
     }
 
     // ------------------------------------------------------------------ tâches planifiées

@@ -2,6 +2,7 @@ package com.yougc.support;
 
 import com.yougc.event.BookingEvents;
 import com.yougc.event.ChatMessageSentEvent;
+import com.yougc.event.PaymentEvents;
 import com.yougc.event.ProposalSelectedEvent;
 import org.springframework.context.event.EventListener;
 
@@ -35,6 +36,21 @@ public class TestEvents {
 
     @EventListener
     void on(BookingEvents.BookingCancelledEvent e) {
+        recorded.add(e);
+    }
+
+    @EventListener
+    void on(PaymentEvents.PaymentEscrowedEvent e) {
+        recorded.add(e);
+    }
+
+    @EventListener
+    void on(PaymentEvents.EscrowReleasedEvent e) {
+        recorded.add(e);
+    }
+
+    @EventListener
+    void on(PaymentEvents.PaymentRefundedEvent e) {
         recorded.add(e);
     }
 

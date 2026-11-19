@@ -1,6 +1,9 @@
 package com.yougc.support;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -46,7 +49,12 @@ public abstract class AbstractIntegrationTest {
     static final MinIOContainer MINIO = new MinIOContainer(
             DockerImageName.parse("chainguard/minio:latest").asCompatibleSubstituteFor("minio/minio"));
 
+    /** Faux Stripe : toutes les requêtes sortantes de StripeGateway arrivent ici. */
+    protected static final WireMockServer WIREMOCK =
+            new WireMockServer(WireMockConfiguration.options().dynamicPort().extensions(new StripeResponseTransformer()));
+
     static {
+        WIREMOCK.start();
         POSTGRES.start();
         REDIS.start();
         MINIO.start();
@@ -68,6 +76,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("yougc.stripe.api-base", WIREMOCK::baseUrl);
         registry.add("yougc.storage.endpoint", MINIO::getS3URL);
         registry.add("yougc.storage.access-key", MINIO::getUserName);
         registry.add("yougc.storage.secret-key", MINIO::getPassword);
@@ -81,6 +90,12 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected RecordingEmailSender mailbox;
+
+    @BeforeEach
+    void resetStripe() {
+        WIREMOCK.resetAll();
+        StripeStubs.install(WIREMOCK);
+    }
 
     @AfterEach
     void resetClock() {

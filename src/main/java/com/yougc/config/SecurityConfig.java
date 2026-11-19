@@ -42,6 +42,7 @@ public class SecurityConfig {
     public static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/health",
             "/api/v1/auth/**",
+            "/api/v1/webhooks/stripe", // authentifié par la signature Stripe, pas par un JWT
             "/ws/**", // handshake WebSocket public : l'authentification JWT se fait à la connexion STOMP
             "/v3/api-docs/**",
             "/swagger-ui/**",

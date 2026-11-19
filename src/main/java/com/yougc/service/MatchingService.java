@@ -85,13 +85,14 @@ public class MatchingService {
     private final BriefStateMachine briefMachine;
     private final CampaignProposalService campaigns;
     private final ApplicationEventPublisher events;
+    private final PayoutAccountService payouts;
 
     public MatchingService(BriefRepository briefs, BrandProfileService brands, CatalogService catalog,
                            BudgetService budget, CreatorRepository creators, AvailabilityRepository availability,
                            TeamBuilderService builder, ScoringService scoring, SuggestedTeamRepository teams,
                            SuggestedTeamMemberRepository members, ProposalStateMachine proposalMachine,
                            BriefStateMachine briefMachine, CampaignProposalService campaigns,
-                           ApplicationEventPublisher events) {
+                           ApplicationEventPublisher events, PayoutAccountService payouts) {
         this.briefs = briefs;
         this.brands = brands;
         this.catalog = catalog;
@@ -106,6 +107,7 @@ public class MatchingService {
         this.briefMachine = briefMachine;
         this.campaigns = campaigns;
         this.events = events;
+        this.payouts = payouts;
     }
 
     // ---------------------------------------------------------------- SUGGEST
@@ -208,10 +210,12 @@ public class MatchingService {
         List<Creator> found = creators.findAll(CreatorSearchService.toSpecification(criteria),
                 PageRequest.of(0, MAX_CANDIDATES_PER_ROLE, Sort.by(Sort.Direction.DESC, "ratingAvg").and(Sort.by("id"))))
                 .getContent();
+        // Un créateur sans compte Stripe Connect payouts_enabled ne peut pas être proposé (spec section 10).
+        Set<UUID> payable = payouts.payableOf(found.stream().map(Creator::getId).toList());
         List<Ranked> ranked = new ArrayList<>();
         for (Creator c : found) {
             BigDecimal rate = quoteOf(c);
-            if (rate != null) {
+            if (rate != null && payable.contains(c.getId())) {
                 ranked.add(new Ranked(c, rate, proximity(brief.getLocation(), c.getLocation())));
             }
         }
@@ -383,6 +387,8 @@ public class MatchingService {
                 errors.add(new Violation(field, "CREATOR_NOT_VERIFIED", c.getDisplayName() + " is not verified"));
             } else if (c.getPrimaryRole() != m.role() && !c.getSecondaryRoles().contains(m.role())) {
                 errors.add(new Violation(field, "ROLE_NOT_OFFERED", c.getDisplayName() + " does not offer the role " + m.role()));
+            } else if (!payouts.isPayable(c.getId())) {
+                errors.add(new Violation(field, "CREATOR_NOT_PAYABLE", c.getDisplayName() + " has not finished the payout onboarding"));
             } else if (!c.isAvailable() || (brief.getTimelineStart() != null && brief.getTimelineEnd() != null
                     && availability.isBlocked(c.getId(), brief.getTimelineStart(), brief.getTimelineEnd()))) {
                 errors.add(new Violation(field, "CREATOR_UNAVAILABLE", c.getDisplayName() + " is not available for this timeline"));
