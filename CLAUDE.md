@@ -17,8 +17,13 @@ spec.** Si tu dois dévier ou si la spec est ambiguë : dis-le et pose la questi
 - docker-compose : postgres, redis, minio, mailhog.
 
 ## Règles de code
-1. Chaque module a les sous-packages `domain`, `repository`, `service`, `web`, `event`. Un module ne lit jamais les
-   repositories d'un autre : il passe par un service ou un événement (imposé par `ArchitectureTest`).
+1. **Structure en couches par type technique (choix du propriétaire, remplace le « un package par module » de la spec)** :
+   un seul dossier par type, tous les fichiers du même type dedans, quel que soit le module métier :
+   `controller/` · `service/` · `repository/` · `entity/` · `dto/` · `mapper/` · `enums/` · `event/` ·
+   `listener/` · `exception/` · `security/` · `config/` · `util/`. Les modules M01–M16 restent un découpage
+   fonctionnel (noms de classes, préfixes), pas un découpage de packages. Dépendances autorisées :
+   controller → service → repository → entity ; un contrôleur ne touche jamais un repository ni une entité
+   (imposé par `ArchitectureTest`).
 2. Jamais d'entité JPA dans une réponse d'API : DTO en `record` + MapStruct.
 3. Les changements de statut passent **uniquement** par les classes `StateMachine` du module ; toute transition
    interdite lève `IllegalStateTransitionException` ; chaque transition écrit son historique.

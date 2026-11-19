@@ -14,6 +14,14 @@ spring:
       ssl:
         enabled: ${REDIS_SSL:false}
 
+yougc:
+  jwt:
+    secret: ${JWT_SECRET}            # obligatoire
+  storage:
+    endpoint: ${S3_ENDPOINT}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+
 server:
   forward-headers-strategy: framework
 

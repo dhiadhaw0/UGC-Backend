@@ -6,6 +6,11 @@ spring:
 yougc:
   cors:
     allowed-origins: http://localhost:3000
+  jwt:
+    secret: dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLWludGVncmF0aW9uLXRlc3RzLTAxMjM0NTY3ODlhYg==
+  storage:
+    bucket: yougc-test
+    # endpoint / access-key / secret-key : injectés par le conteneur MinIO (AbstractIntegrationTest)
 
 logging:
   level:

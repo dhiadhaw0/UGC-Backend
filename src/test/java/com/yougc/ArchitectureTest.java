@@ -5,27 +5,17 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import jakarta.persistence.Entity;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestFactory;
-
-import java.util.List;
-import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
 /**
- * Règles d'architecture du monolithe modulaire (spec sections 7 et 11) :
- * isolation des modules, pas d'entité dans les contrôleurs, couches, pas de Lombok.
+ * Règles d'architecture : structure en couches par type technique
+ * (controller, service, repository, entity, dto, config, security, exception...).
  */
 class ArchitectureTest {
-
-    /** Les 16 modules de la spec (M01..M16) + user, review, ai, campaign déclarés en section 7. */
-    static final List<String> MODULES = List.of(
-            "auth", "user", "profile", "catalog", "budget", "brief", "matching", "campaign", "booking",
-            "chat", "payment", "delivery", "ugc", "analytics", "logistics", "notification", "review",
-            "admin", "ai");
 
     static JavaClasses classes;
 
@@ -36,50 +26,77 @@ class ArchitectureTest {
                 .importPackages("com.yougc");
     }
 
-    /**
-     * Règle 1 : un module ne lit jamais les repositories (ni les entités du domaine) d'un autre module ;
-     * il passe par un service ou un événement.
-     */
-    @TestFactory
-    Stream<DynamicTest> modulesNeverAccessAnotherModulesRepositoriesOrDomain() {
-        return MODULES.stream().map(module -> DynamicTest.dynamicTest("module " + module + " is isolated", () -> {
-            String[] foreign = MODULES.stream()
-                    .filter(other -> !other.equals(module))
-                    .flatMap(other -> Stream.of("com.yougc." + other + ".repository..", "com.yougc." + other + ".domain.."))
-                    .toArray(String[]::new);
-            noClasses().that().resideInAPackage("com.yougc." + module + "..")
-                    .should().dependOnClassesThat().resideInAnyPackage(foreign)
-                    .because("un module ne dépend que des services et des événements des autres modules")
-                    .check(classes);
-        }));
+    @Test
+    void layersAreRespected() {
+        layeredArchitecture().consideringOnlyDependenciesInLayers()
+                .layer("Controller").definedBy("com.yougc.controller..")
+                .layer("Service").definedBy("com.yougc.service..")
+                .layer("Repository").definedBy("com.yougc.repository..")
+                .layer("Entity").definedBy("com.yougc.entity..")
+                .layer("Listener").definedBy("com.yougc.listener..")
+                .whereLayer("Controller").mayNotBeAccessedByAnyLayer()
+                .whereLayer("Listener").mayNotBeAccessedByAnyLayer()
+                .whereLayer("Service").mayOnlyBeAccessedByLayers("Controller", "Listener")
+                .whereLayer("Repository").mayOnlyBeAccessedByLayers("Service", "Listener")
+                .check(classes);
     }
 
     @Test
-    void controllersAndDtosNeverExposeJpaEntities() {
-        noClasses().that().resideInAPackage("..web..")
+    void controllersNeverExposeEntitiesOrTouchRepositories() {
+        noClasses().that().resideInAPackage("..controller..")
                 .should().dependOnClassesThat().areAnnotatedWith(Entity.class)
-                .because("jamais d'entité JPA dans une réponse d'API : DTO en record + MapStruct")
+                .orShould().dependOnClassesThat().resideInAPackage("..repository..")
+                .because("jamais d'entité JPA dans une réponse d'API : DTO en record + MapStruct ; "
+                        + "un contrôleur passe toujours par un service")
                 .check(classes);
     }
 
     @Test
-    void domainDoesNotDependOnUpperLayers() {
-        noClasses().that().resideInAPackage("..domain..")
-                .should().dependOnClassesThat().resideInAnyPackage("..web..", "..service..", "..repository..")
+    void dtosNeverDependOnEntities() {
+        noClasses().that().resideInAPackage("..dto..")
+                .should().dependOnClassesThat().areAnnotatedWith(Entity.class)
                 .check(classes);
     }
 
     @Test
-    void repositoriesDoNotDependOnServicesOrWeb() {
+    void entitiesDoNotDependOnUpperLayers() {
+        noClasses().that().resideInAPackage("..entity..")
+                .should().dependOnClassesThat().resideInAnyPackage("..controller..", "..service..", "..repository..", "..dto..")
+                .check(classes);
+    }
+
+    @Test
+    void repositoriesDoNotDependOnServicesOrControllers() {
         noClasses().that().resideInAPackage("..repository..")
-                .should().dependOnClassesThat().resideInAnyPackage("..web..", "..service..")
+                .should().dependOnClassesThat().resideInAnyPackage("..controller..", "..service..")
                 .check(classes);
     }
 
     @Test
-    void servicesDoNotDependOnWeb() {
+    void servicesDoNotDependOnControllers() {
         noClasses().that().resideInAPackage("..service..")
-                .should().dependOnClassesThat().resideInAPackage("..web..")
+                .should().dependOnClassesThat().resideInAPackage("..controller..")
+                .check(classes);
+    }
+
+    @Test
+    void jpaEntitiesLiveInEntityPackage() {
+        classes().that().areAnnotatedWith(Entity.class)
+                .should().resideInAPackage("..entity..")
+                .check(classes);
+    }
+
+    @Test
+    void controllersLiveInControllerPackage() {
+        classes().that().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
+                .should().resideInAPackage("..controller..")
+                .check(classes);
+    }
+
+    @Test
+    void repositoriesLiveInRepositoryPackage() {
+        classes().that().areAssignableTo(org.springframework.data.repository.Repository.class)
+                .should().resideInAPackage("..repository..")
                 .check(classes);
     }
 
@@ -87,13 +104,6 @@ class ArchitectureTest {
     void lombokIsForbidden() {
         noClasses().should().dependOnClassesThat().resideInAPackage("lombok..")
                 .because("Lombok interdit : records et constructeurs")
-                .check(classes);
-    }
-
-    @Test
-    void controllersLiveInWebPackages() {
-        classes().that().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
-                .should().resideInAPackage("..web..")
                 .check(classes);
     }
 

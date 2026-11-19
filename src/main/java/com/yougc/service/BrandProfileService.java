@@ -1,0 +1,45 @@
+package com.yougc.service;
+
+import com.yougc.mapper.ProfileMapper;
+
+import com.yougc.exception.ResourceNotFoundException;
+import com.yougc.entity.Brand;
+import com.yougc.repository.BrandRepository;
+import com.yougc.dto.Commands.BrandUpdate;
+import com.yougc.dto.Views.BrandView;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
+import java.util.UUID;
+
+/** Profil marque : une marque ne lit et ne modifie que SON profil (retrouvé via l'utilisateur connecté). */
+@Service
+public class BrandProfileService {
+
+    private final BrandRepository brands;
+    private final ProfileMapper mapper;
+
+    public BrandProfileService(BrandRepository brands, ProfileMapper mapper) {
+        this.brands = brands;
+        this.mapper = mapper;
+    }
+
+    @Transactional(readOnly = true)
+    public BrandView getByUserId(UUID userId) {
+        return mapper.toView(find(userId));
+    }
+
+    @Transactional
+    public BrandView update(UUID userId, BrandUpdate cmd) {
+        Brand brand = find(userId);
+        brand.update(cmd.companyName().trim(), cmd.industry(), cmd.website(), cmd.description(), cmd.logoUrl(),
+                cmd.location(), cmd.targetGeo(), cmd.targetAge(), cmd.targetGender(), cmd.defaultBudget(),
+                cmd.currency() == null ? null : cmd.currency().toUpperCase(Locale.ROOT));
+        return mapper.toView(brand);
+    }
+
+    private Brand find(UUID userId) {
+        return brands.findByUserId(userId).orElseThrow(() -> new ResourceNotFoundException("brand profile", userId));
+    }
+}

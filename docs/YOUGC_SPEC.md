@@ -300,7 +300,9 @@ Toute autre transition lève une `IllegalStateTransitionException` ; chaque chan
 
 ## 7. Packages et classes Java
 
-Un seul projet Maven, package racine `com.yougc`. Chaque module : `domain`, `repository`, `service`, `web` (contrôleurs + DTO), `event`. Un test ArchUnit interdit à un module d'accéder aux repositories d'un autre.
+> **Révision (choix du propriétaire du projet)** : l'arborescence ci-dessous (un package par module) est REMPLACÉE par une structure en couches par type technique : `com.yougc.{controller, service, repository, entity, dto, mapper, enums, event, listener, exception, security, config, util}`. Tous les fichiers d'un même type sont dans le même dossier (ex. toutes les entités dans `entity/`). Les 16 modules restent un découpage fonctionnel. Un test ArchUnit impose controller → service → repository → entity. Les noms de tables, colonnes, énumérations et endpoints ne changent pas.
+
+Un seul projet Maven, package racine `com.yougc`. (Arborescence d'origine, à titre indicatif des classes à créer — les classes vont dans les dossiers par type ci-dessus.)
 
 ```
 com.yougc
