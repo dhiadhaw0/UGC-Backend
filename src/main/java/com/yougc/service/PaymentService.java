@@ -54,13 +54,14 @@ public class PaymentService {
     private final PaymentStateMachine machine;
     private final IdempotencyService idempotency;
     private final EscrowService escrow;
+    private final CampaignPaymentService campaignPayments;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public PaymentService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                           BookingService bookings, CreatorProfileService creatorProfiles, StripeGateway stripe,
                           LedgerService ledger, PaymentStateMachine machine, IdempotencyService idempotency,
-                          EscrowService escrow, ApplicationEventPublisher events, Clock clock) {
+                          EscrowService escrow, CampaignPaymentService campaignPayments, ApplicationEventPublisher events, Clock clock) {
         this.payments = payments;
         this.splits = splits;
         this.refunds = refunds;
@@ -71,6 +72,7 @@ public class PaymentService {
         this.machine = machine;
         this.idempotency = idempotency;
         this.escrow = escrow;
+        this.campaignPayments = campaignPayments;
         this.events = events;
         this.clock = clock;
     }
@@ -148,6 +150,11 @@ public class PaymentService {
         machine.transition(payment, PaymentStatus.ESCROWED);
         payment.markPaid(clock.instant());
         ledger.move(payment, LedgerAccount.BRAND, LedgerAccount.ESCROW, payment.getAmount(), "Payment received");
+
+        if (payment.getUgcCampaignId() != null) {
+            campaignPayments.onFunded(payment); // dépôt d'une campagne UGC : une part par créateur de campagne
+            return;
+        }
 
         List<MemberShare> shares = bookings.acceptedShares(payment.getBookingId());
         splits.saveAll(shares.stream()

@@ -18,6 +18,13 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     Optional<Payment> findByStripePaymentIntentId(String paymentIntentId);
 
+    /** Le dépôt actif d'une campagne UGC (les paiements FAILED sont des tentatives annulées). */
+    @Query("select p from Payment p where p.ugcCampaignId = :campaignId and p.status <> com.yougc.enums.PaymentStatus.FAILED")
+    Optional<Payment> findActiveByUgcCampaignId(@Param("campaignId") UUID campaignId);
+
+    @Query("select p.id from Payment p where p.ugcCampaignId = :campaignId and p.status <> com.yougc.enums.PaymentStatus.FAILED")
+    Optional<UUID> findActiveIdByUgcCampaignId(@Param("campaignId") UUID campaignId);
+
     org.springframework.data.domain.Page<Payment> findByStatus(com.yougc.enums.PaymentStatus status,
                                                                org.springframework.data.domain.Pageable pageable);
 

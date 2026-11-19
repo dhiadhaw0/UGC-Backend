@@ -46,6 +46,14 @@ class OpenApiIT extends AbstractApiTest {
             "POST /api/v1/devices", "POST /api/v1/bookings/{bookingId}/reviews", "POST /api/v1/bookings/{bookingId}/disputes",
             "GET /api/v1/admin/payments", "POST /api/v1/admin/disputes/{id}/resolve", "GET /api/v1/admin/dashboard",
             "PUT /api/v1/admin/rate-ranges", "GET /api/v1/admin/audit-logs",
+            "PUT /api/v1/creators/me/ugc-profile", "POST /api/v1/ugc/campaigns", "POST /api/v1/ugc/campaigns/estimate",
+            "PUT /api/v1/ugc/campaigns/{id}", "POST /api/v1/ugc/campaigns/{id}/brief/generate",
+            "GET /api/v1/ugc/campaigns/{id}/shortlist", "POST /api/v1/ugc/campaigns/{id}/shortlist/confirm",
+            "POST /api/v1/ugc/campaigns/{id}/offers", "POST /api/v1/ugc/offers/{id}/accept", "POST /api/v1/ugc/offers/{id}/decline",
+            "POST /api/v1/ugc/campaigns/{id}/pay", "GET /api/v1/ugc/campaigns/{id}/dashboard",
+            "POST /api/v1/ugc/campaign-creators/{id}/deliverables", "POST /api/v1/ugc/deliverables/{id}/approve",
+            "POST /api/v1/ugc/deliverables/{id}/request-revision", "PUT /api/v1/ugc/campaign-creators/{id}/shipping",
+            "POST /api/v1/ugc/campaign-creators/{id}/shipping/received",
             "GET /api/v1/health");
 
     @Test

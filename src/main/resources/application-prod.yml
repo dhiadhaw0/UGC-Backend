@@ -17,6 +17,8 @@ spring:
 yougc:
   jwt:
     secret: ${JWT_SECRET}            # obligatoire
+  crypto:
+    key: ${ENCRYPTION_KEY}           # obligatoire : AES-256 en Base64 (32 octets)
   stripe:
     secret-key: ${STRIPE_SECRET_KEY}        # obligatoire
     webhook-secret: ${STRIPE_WEBHOOK_SECRET}

@@ -80,6 +80,12 @@ public class PlatformSettingsService {
         public static final String LOGIN_LOCK_MINUTES = "login_lock_minutes";
         public static final String BULK_OFFERS_PER_MINUTE = "bulk_offers_per_minute";
         public static final String PORTFOLIO_MAX_ITEMS = "portfolio_max_items";
+        public static final String UGC_MIN_CREATORS = "ugc_min_creators";
+        public static final String UGC_MAX_CREATORS = "ugc_max_creators";
+        public static final String UGC_DELIVERY_DAYS = "ugc_delivery_days";
+        public static final String UGC_DEFAULT_PRICE = "ugc_default_price_per_video";
+        public static final String UGC_DEFAULT_VIEWS = "ugc_default_avg_views";
+        public static final String UGC_SHORTLIST_BUFFER_PERCENT = "ugc_shortlist_buffer_percent";
 
         private Keys() {
         }

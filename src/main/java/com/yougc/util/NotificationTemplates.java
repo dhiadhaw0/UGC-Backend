@@ -66,6 +66,33 @@ public final class NotificationTemplates {
                 "Profile rejected", "Your creator profile was not verified. {detail}"));
         TEXTS.put(NotificationType.REVIEW_RECEIVED, new Text(
                 "Nouvel avis", "Vous avez reçu un avis. {detail}", "New review", "You received a review. {detail}"));
+        TEXTS.put(NotificationType.UGC_OFFER, new Text(
+                "Nouvelle offre de campagne", "Une marque vous propose de rejoindre une campagne UGC. Répondez avant l'échéance. {detail}",
+                "New campaign offer", "A brand invites you to join a UGC campaign. Please answer before the deadline. {detail}"));
+        TEXTS.put(NotificationType.UGC_OFFER_ACCEPTED, new Text(
+                "Offre acceptée", "Un créateur a accepté votre offre de campagne. {detail}",
+                "Offer accepted", "A creator accepted your campaign offer. {detail}"));
+        TEXTS.put(NotificationType.UGC_OFFER_DECLINED, new Text(
+                "Offre refusée", "Un créateur a refusé votre offre de campagne ; un remplaçant est recherché. {detail}",
+                "Offer declined", "A creator declined your campaign offer; a replacement is being looked for. {detail}"));
+        TEXTS.put(NotificationType.UGC_CAMPAIGN_ACTIVE, new Text(
+                "Campagne lancée", "La campagne est financée et démarre : consultez le brief et livrez avant l'échéance. {detail}",
+                "Campaign started", "The campaign is funded and starts: read the brief and deliver before the deadline. {detail}"));
+        TEXTS.put(NotificationType.UGC_CAMPAIGN_CANCELLED, new Text(
+                "Campagne annulée", "La campagne a été annulée. {detail}",
+                "Campaign cancelled", "The campaign was cancelled. {detail}"));
+        TEXTS.put(NotificationType.UGC_PRODUCT_SHIPPED, new Text(
+                "Produit expédié", "Votre produit a été expédié. Confirmez la réception dès qu'il arrive : le délai de livraison court à ce moment. {detail}",
+                "Product shipped", "Your product was shipped. Confirm reception when it arrives: the delivery deadline starts then. {detail}"));
+        TEXTS.put(NotificationType.UGC_DELIVERABLE_SUBMITTED, new Text(
+                "Contenu à valider", "Un créateur a envoyé un contenu : validez-le ou demandez une révision. {detail}",
+                "Content to review", "A creator sent a content: approve it or request a revision. {detail}"));
+        TEXTS.put(NotificationType.UGC_DELIVERABLE_APPROVED, new Text(
+                "Contenu approuvé", "Votre contenu a été approuvé. {detail}",
+                "Content approved", "Your content was approved. {detail}"));
+        TEXTS.put(NotificationType.UGC_REVISION_REQUESTED, new Text(
+                "Révision demandée", "La marque demande une révision de votre contenu. {detail}",
+                "Revision requested", "The brand requested a revision of your content. {detail}"));
     }
 
     private NotificationTemplates() {

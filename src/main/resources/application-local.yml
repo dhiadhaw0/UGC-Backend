@@ -15,6 +15,9 @@ yougc:
   jwt:
     # Clé de DÉVELOPPEMENT uniquement (publique, sans valeur) : en prod JWT_SECRET est obligatoire.
     secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LWtleS1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24tMDEyMzQ1Njc4OQ==}
+  crypto:
+    # Clé de DÉVELOPPEMENT uniquement : en prod ENCRYPTION_KEY est obligatoire.
+    key: ${ENCRYPTION_KEY:ZGV2LW9ubHktYWRkcmVzcy1rZXktMDEyMzQ1Njc4OSE=}
   storage:
     create-bucket: true
     endpoint: ${S3_ENDPOINT:http://localhost:9000}

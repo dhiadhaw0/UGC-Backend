@@ -7,6 +7,7 @@ import com.yougc.entity.PaymentSplit;
 import com.yougc.entity.Refund;
 import com.yougc.entity.CreatorPayoutAccount;
 import com.yougc.enums.BookingStatus;
+import com.yougc.enums.CampaignStatus;
 import com.yougc.enums.DisputeDecision;
 import com.yougc.enums.LedgerAccount;
 import com.yougc.enums.PaymentStatus;
@@ -14,12 +15,15 @@ import com.yougc.enums.RefundStatus;
 import com.yougc.enums.SplitStatus;
 import com.yougc.event.PaymentEvents.EscrowReleasedEvent;
 import com.yougc.event.PaymentEvents.PaymentRefundedEvent;
+import com.yougc.event.UgcEvents.CampaignEscrowReleasedEvent;
+import com.yougc.event.UgcEvents.CampaignPaymentRefundedEvent;
 import com.yougc.exception.ApiException;
 import com.yougc.exception.ConflictException;
 import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.repository.RefundRepository;
+import com.yougc.repository.UgcCampaignRepository;
 import com.yougc.service.StripeGateway.RefundData;
 import com.yougc.service.StripeGateway.TransferData;
 import com.yougc.util.Cents;
@@ -65,6 +69,7 @@ public class EscrowService {
     private final LedgerService ledger;
     private final PaymentStateMachine machine;
     private final BookingService bookings;
+    private final UgcCampaignRepository campaigns;
     private final PlatformSettingsService settings;
     private final IdempotencyService idempotency;
     private final AuditService audit;
@@ -73,7 +78,7 @@ public class EscrowService {
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                          PayoutAccountService payouts, StripeGateway stripe, LedgerService ledger,
-                         PaymentStateMachine machine, BookingService bookings, PlatformSettingsService settings,
+                         PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, PlatformSettingsService settings,
                          IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock) {
         this.payments = payments;
         this.splits = splits;
@@ -83,6 +88,7 @@ public class EscrowService {
         this.ledger = ledger;
         this.machine = machine;
         this.bookings = bookings;
+        this.campaigns = campaigns;
         this.settings = settings;
         this.idempotency = idempotency;
         this.audit = audit;
@@ -115,6 +121,47 @@ public class EscrowService {
         if (bookingStatus == BookingStatus.CANCELLED || bookingStatus == BookingStatus.DISPUTED) {
             throw new ConflictException("FUNDS_FROZEN", "Funds are frozen while the booking is " + bookingStatus);
         }
+        ReleaseResult result = transferSplit(payment, split, "booking_" + bookingId, creatorId);
+        events.publishEvent(new EscrowReleasedEvent(bookingId, payment.getId(), creatorId, result.allReleased()));
+        return result;
+    }
+
+    /**
+     * Libère la part d'un créateur de campagne UGC (approbation de son contenu FINAL) : mêmes règles que pour un
+     * booking, sur le dépôt unique de la campagne.
+     */
+    @Transactional
+    public ReleaseResult releaseCampaignCreator(UUID campaignId, UUID creatorId) {
+        UUID paymentId = payments.findActiveIdByUgcCampaignId(campaignId)
+                .orElseThrow(() -> new ConflictException("NO_PAYMENT", "This campaign has no payment"));
+        Payment payment = payments.findByIdForUpdate(paymentId).orElseThrow();
+        PaymentSplit split = splits.findByPaymentIdAndCreatorId(payment.getId(), creatorId)
+                .orElseThrow(() -> new ResourceNotFoundException("payment split of creator", creatorId));
+        if (split.getStatus() == SplitStatus.RELEASED) {
+            return new ReleaseResult(false, split.getId(), split.netAmount(), split.getPlatformFee(),
+                    split.getStripeTransferId(), payment.getStatus() == PaymentStatus.RELEASED);
+        }
+        if (split.getStatus() == SplitStatus.REFUNDED) {
+            throw new ConflictException("SPLIT_REFUNDED", "This share was refunded to the brand");
+        }
+        if (payment.getStatus() != PaymentStatus.ESCROWED && payment.getStatus() != PaymentStatus.PARTIALLY_RELEASED) {
+            throw new ConflictException("PAYMENT_NOT_RELEASABLE", "Funds cannot be released (payment is " + payment.getStatus() + ")");
+        }
+        CampaignStatus campaignStatus = campaigns.findById(campaignId).map(c -> c.getStatus()).orElse(CampaignStatus.CANCELLED);
+        if (campaignStatus == CampaignStatus.CANCELLED) {
+            throw new ConflictException("FUNDS_FROZEN", "Funds are frozen while the campaign is " + campaignStatus);
+        }
+        ReleaseResult result = transferSplit(payment, split, "campaign_" + campaignId, creatorId);
+        events.publishEvent(new CampaignEscrowReleasedEvent(campaignId, payment.getId(), split.getCampaignCreatorId(),
+                creatorId, result.allReleased()));
+        return result;
+    }
+
+    /**
+     * Cœur de la libération : transfert Stripe vers le compte connecté (montant − commission), écritures
+     * ESCROW → CREATOR et ESCROW → PLATFORM, statuts. Les contrôles d'état sont faits par l'appelant, paiement verrouillé.
+     */
+    private ReleaseResult transferSplit(Payment payment, PaymentSplit split, String description, UUID creatorId) {
         CreatorPayoutAccount account = payouts.accountOf(creatorId).filter(CreatorPayoutAccount::isPayoutsEnabled)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
                         "The creator has not finished the payout onboarding; funds stay in escrow"));
@@ -125,7 +172,7 @@ public class EscrowService {
         String transferId = null;
         if (net.signum() > 0) {
             TransferData transfer = stripe.createTransfer(Cents.of(net), payment.getCurrency(), account.getStripeAccountId(),
-                    "booking_" + bookingId,
+                    description,
                     Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
                             "creator_id", creatorId.toString()),
                     "release-" + split.getId());
@@ -147,7 +194,6 @@ public class EscrowService {
         }
         payments.flush();
         ledger.assertBalanced(payment.getId());
-        events.publishEvent(new EscrowReleasedEvent(bookingId, payment.getId(), creatorId, allReleased));
         return new ReleaseResult(true, split.getId(), net, fee, transferId, allReleased);
     }
 
@@ -216,7 +262,7 @@ public class EscrowService {
         }
         payments.flush();
         ledger.assertBalanced(payment.getId());
-        events.publishEvent(new PaymentRefundedEvent(payment.getBookingId(), payment.getId(), amount, full));
+        publishRefunded(payment, amount, full);
         return saved;
     }
 
@@ -290,15 +336,18 @@ public class EscrowService {
         if (found.isEmpty()) {
             return;
         }
-        Payment payment = payments.findByIdForUpdate(found.get()).orElseThrow();
+        cancelPayment(payments.findByIdForUpdate(found.get()).orElseThrow(), "Booking cancelled");
+    }
+
+    /** Paiement non abouti → PaymentIntent annulé ; fonds en séquestre → remboursés moins les frais de traitement. */
+    private void cancelPayment(Payment payment, String reason) {
         if (payment.getStatus() == PaymentStatus.PENDING) {
             if (payment.getStripePaymentIntentId() != null) {
                 stripe.cancelPaymentIntent(payment.getStripePaymentIntentId(), "cancel-" + payment.getId());
             }
             machine.transition(payment, PaymentStatus.FAILED);
         } else if (payment.getStatus() == PaymentStatus.ESCROWED || payment.getStatus() == PaymentStatus.PARTIALLY_RELEASED) {
-            refundRemaining(payment, settings.getDecimal(PlatformSettingsService.Keys.CANCELLATION_FEE_PERCENT),
-                    "Booking cancelled");
+            refundRemaining(payment, settings.getDecimal(PlatformSettingsService.Keys.CANCELLATION_FEE_PERCENT), reason);
         }
     }
 
@@ -331,11 +380,29 @@ public class EscrowService {
         machine.transition(payment, PaymentStatus.REFUNDED);
         payments.flush();
         ledger.assertBalanced(payment.getId());
-        events.publishEvent(new PaymentRefundedEvent(payment.getBookingId(), payment.getId(), refundAmount, true));
+        publishRefunded(payment, refundAmount, true);
         log.info("Refunded {} of payment {} ({}), kept {} as processing fee", refundAmount, payment.getId(), reason, fee);
     }
 
+    /** Annulation d'une campagne UGC : même règle que pour un booking (frais de traitement retenus après paiement). */
+    @Transactional
+    public void onCampaignCancelled(UUID campaignId) {
+        var found = payments.findActiveIdByUgcCampaignId(campaignId);
+        if (found.isEmpty()) {
+            return;
+        }
+        cancelPayment(payments.findByIdForUpdate(found.get()).orElseThrow(), "Campaign cancelled");
+    }
+
     // ------------------------------------------------------------------ utilitaires
+
+    private void publishRefunded(Payment payment, BigDecimal amount, boolean full) {
+        if (payment.getUgcCampaignId() != null) {
+            events.publishEvent(new CampaignPaymentRefundedEvent(payment.getUgcCampaignId(), payment.getId(), amount, full));
+        } else {
+            events.publishEvent(new PaymentRefundedEvent(payment.getBookingId(), payment.getId(), amount, full));
+        }
+    }
 
     /** Verrou posé avant tout chargement de l'entité (voir PaymentRepository.findActiveIdByBookingId). */
     private Payment lockedPaymentOf(UUID bookingId) {

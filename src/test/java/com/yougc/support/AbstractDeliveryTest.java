@@ -29,7 +29,12 @@ public abstract class AbstractDeliveryTest extends AbstractPaymentTest {
 
     /** Presign + envoi réel du fichier dans le stockage ; renvoie la clé de stockage. */
     protected String upload(Account creator, String bookingId, String contentType, int size) throws Exception {
-        JsonNode presigned = body(postJson("/api/v1/bookings/" + bookingId + "/uploads/presign", creator.accessToken(),
+        return uploadVia("/api/v1/bookings/" + bookingId + "/uploads/presign", creator, contentType, size);
+    }
+
+    /** Idem pour n'importe quelle route de pré-signature. */
+    protected String uploadVia(String presignPath, Account creator, String contentType, int size) throws Exception {
+        JsonNode presigned = body(postJson(presignPath, creator.accessToken(),
                 Map.of("contentType", contentType, "sizeBytes", size)).andExpect(status().isOk()));
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(presigned.get("uploadUrl").asText()))
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(new byte[size]));

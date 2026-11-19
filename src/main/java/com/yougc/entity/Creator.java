@@ -138,6 +138,11 @@ public class Creator extends BaseEntity {
         this.ratingCount = count;
     }
 
+    /** Tier de notoriété (NANO à CELEB), déduit des vues moyennes du profil UGC. */
+    public void applyTier(CreatorTier tier) {
+        this.tier = tier;
+    }
+
     public UUID getUserId() {
         return userId;
     }

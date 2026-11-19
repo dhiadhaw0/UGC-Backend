@@ -24,8 +24,12 @@ public class PaymentSplit extends VersionedEntity {
     @Column(name = "creator_id", nullable = false, updatable = false)
     private UUID creatorId;
 
-    @Column(name = "booking_member_id", nullable = false, updatable = false)
+    /** Membre de booking ; null pour la part d'un créateur de campagne UGC (exactement un des deux). */
+    @Column(name = "booking_member_id", updatable = false)
     private UUID bookingMemberId;
+
+    @Column(name = "campaign_creator_id", updatable = false)
+    private UUID campaignCreatorId;
 
     @Column(name = "amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
@@ -52,6 +56,12 @@ public class PaymentSplit extends VersionedEntity {
         this.creatorId = creatorId;
         this.bookingMemberId = bookingMemberId;
         this.amount = amount;
+    }
+
+    public static PaymentSplit forCampaignCreator(UUID paymentId, UUID creatorId, UUID campaignCreatorId, BigDecimal amount) {
+        PaymentSplit s = new PaymentSplit(paymentId, creatorId, null, amount);
+        s.campaignCreatorId = campaignCreatorId;
+        return s;
     }
 
     /** Montant net versé au créateur. */
@@ -85,6 +95,10 @@ public class PaymentSplit extends VersionedEntity {
 
     public UUID getBookingMemberId() {
         return bookingMemberId;
+    }
+
+    public UUID getCampaignCreatorId() {
+        return campaignCreatorId;
     }
 
     public BigDecimal getAmount() {

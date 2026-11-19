@@ -20,8 +20,12 @@ import java.util.UUID;
 @SQLRestriction("deleted_at is null")
 public class Payment extends VersionedEntity {
 
-    @Column(name = "booking_id", nullable = false, updatable = false)
+    /** Booking payé ; null pour le dépôt d'une campagne UGC (exactement un des deux est renseigné). */
+    @Column(name = "booking_id", updatable = false)
     private UUID bookingId;
+
+    @Column(name = "ugc_campaign_id", updatable = false)
+    private UUID ugcCampaignId;
 
     @Column(name = "brand_id", nullable = false, updatable = false)
     private UUID brandId;
@@ -58,6 +62,14 @@ public class Payment extends VersionedEntity {
         this.currency = currency;
     }
 
+    /** Dépôt unique d'une marque pour une campagne UGC : un escrow par créateur de campagne accepté. */
+    public static Payment forCampaign(UUID ugcCampaignId, UUID brandId, BigDecimal amount, BigDecimal platformFee,
+                                      String currency) {
+        Payment p = new Payment(null, brandId, amount, platformFee, currency);
+        p.ugcCampaignId = ugcCampaignId;
+        return p;
+    }
+
     public void attachPaymentIntent(String paymentIntentId) {
         this.stripePaymentIntentId = paymentIntentId;
     }
@@ -73,6 +85,10 @@ public class Payment extends VersionedEntity {
 
     public UUID getBookingId() {
         return bookingId;
+    }
+
+    public UUID getUgcCampaignId() {
+        return ugcCampaignId;
     }
 
     public UUID getBrandId() {
