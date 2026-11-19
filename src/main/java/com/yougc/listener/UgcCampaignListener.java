@@ -2,6 +2,7 @@ package com.yougc.listener;
 
 import com.yougc.event.UgcEvents.CampaignActivatedEvent;
 import com.yougc.event.UgcEvents.CampaignFundedEvent;
+import com.yougc.event.UgcEvents.InsightRecordedEvent;
 import com.yougc.event.UgcEvents.OfferRespondedEvent;
 import com.yougc.event.UgcEvents.UgcDeliverableApprovedEvent;
 import com.yougc.service.ShippingService;
@@ -42,6 +43,11 @@ public class UgcCampaignListener {
         if (!event.accepted()) {
             scores.recompute(event.creatorId());
         }
+    }
+
+    @EventListener
+    public void onInsightRecorded(InsightRecordedEvent event) {
+        scores.recompute(event.creatorId());
     }
 
     @EventListener

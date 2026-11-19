@@ -10,6 +10,7 @@ import com.yougc.repository.CampaignCreatorRepository;
 import com.yougc.repository.CreatorRepository;
 import com.yougc.repository.UgcCreatorProfileRepository;
 import com.yougc.repository.UgcDeliverableRepository;
+import com.yougc.repository.UgcInsightRepository;
 import com.yougc.util.BrandFitFormula;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -49,16 +50,18 @@ public class UgcScoreService {
     private final CreatorRepository creators;
     private final CampaignCreatorRepository campaignCreators;
     private final UgcDeliverableRepository deliverables;
+    private final UgcInsightRepository insights;
     private final PlatformSettingsService settings;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public UgcScoreService(UgcCreatorProfileRepository profiles, CreatorRepository creators, CampaignCreatorRepository campaignCreators,
-                           UgcDeliverableRepository deliverables, PlatformSettingsService settings, JdbcClient jdbc, Clock clock) {
+                           UgcDeliverableRepository deliverables, UgcInsightRepository insights, PlatformSettingsService settings, JdbcClient jdbc, Clock clock) {
         this.profiles = profiles;
         this.creators = creators;
         this.campaignCreators = campaignCreators;
         this.deliverables = deliverables;
+        this.insights = insights;
         this.settings = settings;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -100,7 +103,7 @@ public class UgcScoreService {
         }
         double reliability = BrandFitFormula.reliability(late, declines) * 100.0;
         double acceptance = accepted + declines == 0 ? 1.0 : accepted / (double) (accepted + declines);
-        double engagement = Math.min(1.0, profile.getEngagementRate().doubleValue() / 0.10);
+        double engagement = Math.min(1.0, observedEngagement(mine, profile) / 0.10);
         double rating = creator.getRatingCount() > 0 ? creator.getRatingAvg().doubleValue() / 5.0 * 30.0 : 15.0;
         double performance = Math.min(100.0, engagement * 70.0 + rating);
 
@@ -110,6 +113,19 @@ public class UgcScoreService {
                         + "VALUES (:creator, :reliability, :performance, :late, :declines, :at)")
                 .param("creator", creatorId).param("reliability", score(reliability)).param("performance", score(performance))
                 .param("late", late).param("declines", declines).param("at", java.sql.Timestamp.from(clock.instant())).update();
+    }
+
+    /** Engagement moyen réellement observé (dernier instantané de chaque contenu) ; à défaut, celui déclaré dans le profil. */
+    private double observedEngagement(List<CampaignCreator> mine, UgcCreatorProfile profile) {
+        if (mine.isEmpty()) {
+            return profile.getEngagementRate().doubleValue();
+        }
+        Map<UUID, Double> latest = new java.util.HashMap<>();
+        for (var i : insights.findByCampaignCreatorIdInOrderByFetchedAtDescIdDesc(mine.stream().map(CampaignCreator::getId).toList())) {
+            latest.putIfAbsent(i.getCampaignCreatorId(), i.getEngagementRate().doubleValue());
+        }
+        return latest.isEmpty() ? profile.getEngagementRate().doubleValue()
+                : latest.values().stream().mapToDouble(Double::doubleValue).average().orElse(profile.getEngagementRate().doubleValue());
     }
 
     private static BigDecimal score(double v) {

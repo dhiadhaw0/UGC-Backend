@@ -1,6 +1,7 @@
 package com.yougc.service;
 
 import com.yougc.dto.Actor;
+import com.yougc.dto.AiDtos;
 import com.yougc.dto.UgcDtos.BriefDeliverable;
 import com.yougc.dto.UgcDtos.BriefUpdate;
 import com.yougc.dto.UgcDtos.BriefView;
@@ -9,11 +10,15 @@ import com.yougc.entity.UgcBrief;
 import com.yougc.entity.UgcCampaign;
 import com.yougc.enums.CampaignStatus;
 import com.yougc.enums.UgcBriefSource;
+import com.yougc.exception.AiRejectedException;
+import com.yougc.exception.AiUnavailableException;
 import com.yougc.exception.ConflictException;
 import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.mapper.UgcMapper;
 import com.yougc.repository.CampaignCreatorRepository;
 import com.yougc.repository.UgcBriefRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,17 +38,25 @@ public class UgcBriefService {
 
     static final String TEMPLATE_VERSION = "template-v1";
 
+    private static final Logger log = LoggerFactory.getLogger(UgcBriefService.class);
+
     private final UgcBriefRepository briefs;
     private final CampaignCreatorRepository campaignCreators;
     private final UgcCampaignService campaigns;
     private final UgcMapper mapper;
+    private final AiFeatureFlag aiFlag;
+    private final AiBriefClient aiBrief;
+    private final AiPredictionLogger predictionLog;
 
     public UgcBriefService(UgcBriefRepository briefs, CampaignCreatorRepository campaignCreators, UgcCampaignService campaigns,
-                           UgcMapper mapper) {
+                           UgcMapper mapper, AiFeatureFlag aiFlag, AiBriefClient aiBrief, AiPredictionLogger predictionLog) {
         this.briefs = briefs;
         this.campaignCreators = campaignCreators;
         this.campaigns = campaigns;
         this.mapper = mapper;
+        this.aiFlag = aiFlag;
+        this.aiBrief = aiBrief;
+        this.predictionLog = predictionLog;
     }
 
     @Transactional(readOnly = true)
@@ -58,8 +71,57 @@ public class UgcBriefService {
         UgcCampaign campaign = campaigns.lockedBrandCampaign(actor, campaignId);
         requireEditable(campaign);
         UgcBrief brief = briefs.findByCampaignId(campaignId).orElseGet(() -> new UgcBrief(campaignId));
-        brief.write(text(campaign), campaign.getTone(), guidelines(campaign), deliverables(campaign), UgcBriefSource.MANUAL, TEMPLATE_VERSION);
+        AiDtos.BriefResponse ai = aiFlag.enabled() ? askAi(campaign) : null;
+        if (ai != null) {
+            brief.write(ai.text().trim(), truncate(ai.tone() == null || ai.tone().isBlank() ? campaign.getTone() : ai.tone(), 50),
+                    ai.guidelines(), fromAi(ai.deliverables()), UgcBriefSource.AI, ai.modelVersion());
+        } else {
+            brief.write(text(campaign), campaign.getTone(), guidelines(campaign), deliverables(campaign), UgcBriefSource.MANUAL, TEMPLATE_VERSION);
+        }
         return mapper.toView(briefs.saveAndFlush(brief));
+    }
+
+    /** Brief du service IA (LLM) ; en cas de panne ou de refus : null, et le modèle de texte prend le relais. */
+    private AiDtos.BriefResponse askAi(UgcCampaign c) {
+        AiDtos.BriefRequest request = new AiDtos.BriefRequest(c.getObjective().name(), c.getProductType(), c.getProductDescription(),
+                List.copyOf(c.getTargetCountries()), List.copyOf(c.getFormats()), List.copyOf(c.getPlatforms()),
+                c.getBudgetTotal().doubleValue(), c.getTone(), "fr");
+        long started = System.nanoTime();
+        try {
+            AiDtos.BriefResponse response = aiBrief.generate(request);
+            predictionLog.log(List.of(new AiPredictionLogger.Entry("BRIEF", UgcScoringService.SOURCE_AI, response.modelVersion(), c.getId(),
+                    null, request, null, (int) ((System.nanoTime() - started) / 1_000_000))));
+            return response;
+        } catch (AiUnavailableException | AiRejectedException e) {
+            log.warn("AI brief unavailable for campaign {}, using the text template: {}", c.getId(), e.getMessage());
+            predictionLog.log(List.of(new AiPredictionLogger.Entry("BRIEF", UgcScoringService.SOURCE_RULES, TEMPLATE_VERSION, c.getId(),
+                    null, request, null, null)));
+            return null;
+        }
+    }
+
+    private static List<Map<String, Object>> fromAi(List<AiDtos.BriefDeliverable> deliverables) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (AiDtos.BriefDeliverable d : deliverables == null ? List.<AiDtos.BriefDeliverable>of() : deliverables) {
+            if (d == null || d.format() == null || d.format().isBlank() || d.count() < 1) {
+                continue;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("format", truncate(d.format().trim(), 50));
+            m.put("count", d.count());
+            if (d.durationSeconds() != null && d.durationSeconds() > 0) {
+                m.put("durationSeconds", d.durationSeconds());
+            }
+            if (d.platform() != null && java.util.Arrays.stream(com.yougc.enums.SocialPlatform.values()).anyMatch(p -> p.name().equals(d.platform()))) {
+                m.put("platform", d.platform());
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static String truncate(String value, int max) {
+        return value == null ? null : value.length() <= max ? value : value.substring(0, max);
     }
 
     /** PUT /brief : brief écrit ou corrigé par la marque. */

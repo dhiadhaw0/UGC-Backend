@@ -1,0 +1,17 @@
+{
+  "objective": "UGC_CREATION",
+  "productType": "Beauty",
+  "productDescription": "Sérum hydratant",
+  "countries": [
+    "FR"
+  ],
+  "formats": [
+    "video"
+  ],
+  "platforms": [
+    "TIKTOK"
+  ],
+  "budget": 1500.0,
+  "tone": "Fun",
+  "language": "fr"
+}

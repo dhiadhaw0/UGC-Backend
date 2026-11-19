@@ -19,7 +19,8 @@ import com.yougc.repository.AvailabilityRepository;
 import com.yougc.repository.CampaignCreatorRepository;
 import com.yougc.repository.CreatorRepository;
 import com.yougc.repository.UgcCreatorProfileRepository;
-import com.yougc.util.BrandFitFormula;
+import com.yougc.util.UgcBrandFit;
+import com.yougc.util.ViewsPredictor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,10 +47,14 @@ import java.util.stream.Collectors;
 public class ShortlistService {
 
     /** Un créateur éligible avec son score. */
-    public record Candidate(Creator creator, UgcCreatorProfile profile, double score) {
+    public record Candidate(Creator creator, UgcCreatorProfile profile, double score, long estimatedViews) {
         public BigDecimal price() {
             return profile.getPricePerVideo();
         }
+    }
+
+    /** Le classement et la façon dont il a été calculé (service IA ou formule de repli). */
+    public record Ranking(List<Candidate> candidates, String scoredBy, String modelVersion) {
     }
 
     private static final int MAX_LIMIT = 200;
@@ -91,12 +96,17 @@ public class ShortlistService {
      */
     @Transactional(readOnly = true)
     public List<Candidate> rank(UgcCampaign campaign, Set<UUID> excluded) {
+        return rankWithSource(campaign, excluded).candidates();
+    }
+
+    @Transactional(readOnly = true)
+    public Ranking rankWithSource(UgcCampaign campaign, Set<UUID> excluded) {
         List<UgcCreatorProfile> eligible = profiles.findEligible().stream()
                 .filter(p -> !excluded.contains(p.getCreatorId()))
                 .filter(p -> campaign.getPlatforms().isEmpty() || campaign.getPlatforms().contains(p.getPlatform().name()))
                 .toList();
         if (eligible.isEmpty()) {
-            return List.of();
+            return new Ranking(List.of(), UgcScoringService.SOURCE_RULES, UgcBrandFit.FORMULA_VERSION);
         }
         List<UUID> ids = eligible.stream().map(UgcCreatorProfile::getCreatorId).toList();
         Set<UUID> payable = payouts.payableOf(ids);
@@ -106,19 +116,26 @@ public class ShortlistService {
         Map<UUID, Set<String>> categories = taxonomy.categoryNamesOf(ids);
         Map<UUID, Set<String>> tones = taxonomy.toneTagsOf(ids);
 
-        List<Candidate> ranked = new ArrayList<>();
+        List<UgcScoringService.ScoringInput> inputs = new ArrayList<>();
         for (UgcCreatorProfile p : eligible) {
             Creator c = byId.get(p.getCreatorId());
             if (c == null || !payable.contains(p.getCreatorId()) || blocked.contains(p.getCreatorId())) {
                 continue;
             }
-            BrandFitFormula.Result result = scoring.score(campaign, c, p, categories.getOrDefault(c.getId(), Set.of()),
-                    tones.getOrDefault(c.getId(), Set.of()));
-            ranked.add(new Candidate(c, p, result.score()));
+            inputs.add(new UgcScoringService.ScoringInput(c, p, categories.getOrDefault(c.getId(), Set.of()),
+                    tones.getOrDefault(c.getId(), Set.of())));
+        }
+        UgcScoringService.Outcome outcome = scoring.scoreAll(campaign, inputs);
+        List<Candidate> ranked = new ArrayList<>();
+        for (int i = 0; i < inputs.size(); i++) {
+            UgcScoringService.ScoringInput in = inputs.get(i);
+            long views = ViewsPredictor.predict(campaign.getProductType(), in.categories(),
+                    in.profile().getReliabilityScore().doubleValue(), in.profile().getAvgViews()).views();
+            ranked.add(new Candidate(in.creator(), in.profile(), outcome.results().get(i).score(), views));
         }
         ranked.sort(Comparator.comparingDouble(Candidate::score).reversed().thenComparing(Candidate::price)
                 .thenComparing(cand -> cand.creator().getId()));
-        return ranked;
+        return new Ranking(ranked, outcome.source(), outcome.modelVersion());
     }
 
     // ------------------------------------------------------------------ GET /shortlist
@@ -130,17 +147,17 @@ public class ShortlistService {
         int buffer = settings.getInt(PlatformSettingsService.Keys.UGC_SHORTLIST_BUFFER_PERCENT);
         int size = limit != null ? Math.min(Math.max(limit, 1), MAX_LIMIT)
                 : (int) Math.min(MAX_LIMIT, Math.ceil(campaign.getExpectedCreators() * (1 + buffer / 100.0)));
-        List<Candidate> ranked = rank(campaign, engagedCreatorIds(campaignId));
-        List<ShortlistEntry> entries = ranked.stream().limit(size).map(ShortlistService::entry).toList();
+        Ranking ranking = rankWithSource(campaign, engagedCreatorIds(campaignId));
+        List<ShortlistEntry> entries = ranking.candidates().stream().limit(size).map(ShortlistService::entry).toList();
         BigDecimal top = entries.stream().limit(campaign.getExpectedCreators()).map(ShortlistEntry::pricePerVideo)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new ShortlistView(campaignId, campaign.getExpectedCreators(), entries, top);
+        return new ShortlistView(campaignId, campaign.getExpectedCreators(), entries, top, ranking.scoredBy(), ranking.modelVersion());
     }
 
     private static ShortlistEntry entry(Candidate c) {
         UgcCreatorProfile p = c.profile();
         return new ShortlistEntry(c.creator().getId(), c.creator().getDisplayName(), p.getHandle(), p.getPlatform(), p.getTier(),
-                p.getAvgViews(), p.getEngagementRate(), p.getPricePerVideo(), round4(c.score()), p.getAvgViews());
+                p.getAvgViews(), p.getEngagementRate(), p.getPricePerVideo(), round4(c.score()), c.estimatedViews());
     }
 
     // ------------------------------------------------------------------ POST /shortlist/confirm
@@ -200,7 +217,7 @@ public class ShortlistService {
                     "Total " + committed.add(added) + " > budget " + campaign.getBudgetTotal())));
         }
         List<CampaignCreator> created = campaignCreators.saveAll(selected.stream()
-                .map(c -> new CampaignCreator(campaignId, c.creator().getId(), c.price(), c.profile().getAvgViews(),
+                .map(c -> new CampaignCreator(campaignId, c.creator().getId(), c.price(), c.estimatedViews(),
                         BigDecimal.valueOf(c.score()).setScale(4, RoundingMode.HALF_UP))).toList());
         campaignCreators.flush();
         if (campaign.getStatus() == CampaignStatus.SETUP) {

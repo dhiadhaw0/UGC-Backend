@@ -43,6 +43,11 @@ public class PlatformSettingsService {
         return new BigDecimal(getString(key).trim());
     }
 
+    /** « true » (sans tenir compte de la casse) ; toute autre valeur vaut faux. */
+    public boolean getBoolean(String key) {
+        return "true".equalsIgnoreCase(getString(key).trim());
+    }
+
     public Duration getHours(String key) {
         return Duration.ofHours(getInt(key));
     }
@@ -86,6 +91,8 @@ public class PlatformSettingsService {
         public static final String UGC_DEFAULT_PRICE = "ugc_default_price_per_video";
         public static final String UGC_DEFAULT_VIEWS = "ugc_default_avg_views";
         public static final String UGC_SHORTLIST_BUFFER_PERCENT = "ugc_shortlist_buffer_percent";
+        public static final String AI_ENABLED = "ai_enabled";
+        public static final String UGC_BENCHMARK_CPM = "ugc_benchmark_cpm";
 
         private Keys() {
         }

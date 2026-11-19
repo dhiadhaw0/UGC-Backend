@@ -15,6 +15,11 @@ yougc:
     # api-base : injecté par le serveur WireMock (AbstractIntegrationTest)
   jwt:
     secret: dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLWludGVncmF0aW9uLXRlc3RzLTAxMjM0NTY3ODlhYg==
+  ai:
+    token: test-ai-token
+    retry-backoff-ms: 10
+    timeout-ms: 1500
+    # base-url : injecté par le serveur WireMock (AbstractIntegrationTest)
   crypto:
     key: dGVzdC1vbmx5LWFkZHJlc3Mta2V5LTAxMjM0NTY3ODk=
   storage:

@@ -5,18 +5,33 @@ import com.yougc.entity.UgcCampaign;
 import com.yougc.entity.UgcCreatorProfile;
 import com.yougc.util.BrandFitFormula;
 
+import java.util.List;
 import java.util.Set;
 
 /**
- * Brand Fit d'un créateur pour une campagne UGC. Aujourd'hui : règles ({@link RulesScoringService}) ; en phase 8 :
- * le service IA, avec ces mêmes règles en repli.
+ * Brand Fit des créateurs pour une campagne UGC. L'implémentation principale ({@link AiUgcScoringService}) interroge
+ * le service IA quand il est activé, avec les règles ({@link RulesScoringService}) en repli.
  */
 public interface UgcScoringService {
+
+    String SOURCE_AI = "AI";
+    String SOURCE_RULES = "RULES";
 
     /**
      * @param categories noms de catégories du créateur (en minuscules)
      * @param toneTags   étiquettes de ton du créateur (en minuscules)
      */
-    BrandFitFormula.Result score(UgcCampaign campaign, Creator creator, UgcCreatorProfile profile, Set<String> categories,
-                                 Set<String> toneTags);
+    record ScoringInput(Creator creator, UgcCreatorProfile profile, Set<String> categories, Set<String> toneTags) {
+    }
+
+    /**
+     * @param results      un résultat par entrée, dans le même ordre
+     * @param source       {@code AI} (tous les scores viennent du service IA ou de son cache) ou {@code RULES}
+     *                     (au moins un score vient de la formule de repli)
+     * @param modelVersion version du modèle ou de la formule
+     */
+    record Outcome(List<BrandFitFormula.Result> results, String source, String modelVersion) {
+    }
+
+    Outcome scoreAll(UgcCampaign campaign, List<ScoringInput> inputs);
 }

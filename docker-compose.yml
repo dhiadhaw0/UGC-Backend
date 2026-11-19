@@ -53,6 +53,19 @@ services:
       - "1025:1025"   # SMTP
       - "8025:8025"   # interface web
 
+  # Service IA (FastAPI) : Brand Fit, brief (API Claude), prévision de vues, optimisation de shortlist.
+  # Démarrage : docker compose --profile ai up -d  (AI_SERVICE_TOKEN obligatoire, à définir dans .env)
+  ai-service:
+    profiles: ["ai"]
+    build: ./ai-service
+    container_name: yougc-ai
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?définir AI_SERVICE_TOKEN dans .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_DIR: ${MODEL_DIR:-}
+    ports:
+      - "8000:8000"
+
 volumes:
   postgres-data:
   redis-data:

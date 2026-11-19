@@ -53,6 +53,8 @@ financières et de booking (`VersionedEntity`), `deleted_at` (pas de suppression
 | Tout : unitaires + intégration (`*IT`) | `./mvnw verify` (Docker requis pour Testcontainers) |
 | Un test d'intégration | `./mvnw verify -Dit.test=HealthControllerIT` |
 | Compiler sans tests | `./mvnw -DskipTests package` |
+| Service IA (FastAPI, `ai-service/`) : tests | `cd ai-service && python -m pytest -q` (voir `ai-service/README.md`) |
+| Service IA : docker | `docker compose --profile ai up -d` (variable `AI_SERVICE_TOKEN` requise) |
 
 - Swagger UI : <http://localhost:8080/swagger-ui.html> · OpenAPI : `/v3/api-docs` · Health : `/api/v1/health`
 - MinIO console : <http://localhost:9001> · MailHog : <http://localhost:8025>

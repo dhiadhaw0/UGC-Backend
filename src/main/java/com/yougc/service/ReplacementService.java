@@ -64,7 +64,7 @@ public class ReplacementService {
         }
         Candidate c = best.get();
         CampaignCreator replacement = campaignCreators.saveAndFlush(new CampaignCreator(campaign.getId(), c.creator().getId(),
-                c.price(), c.profile().getAvgViews(), BigDecimal.valueOf(c.score()).setScale(4, RoundingMode.HALF_UP)));
+                c.price(), c.estimatedViews(), BigDecimal.valueOf(c.score()).setScale(4, RoundingMode.HALF_UP)));
         replacement.queueOffer(clock.instant());
         lost.markReplacedBy(replacement.getId());
         machine.transition(lost, CreatorCampaignStatus.REPLACED);

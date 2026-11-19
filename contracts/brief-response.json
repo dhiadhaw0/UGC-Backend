@@ -1,0 +1,14 @@
+{
+  "text": "Présentez le sérum comme vous le feriez à une amie.",
+  "guidelines": "Filmez en vertical.\nMontrez le produit dans les 3 premières secondes.",
+  "tone": "Fun",
+  "deliverables": [
+    {
+      "format": "video",
+      "count": 1,
+      "durationSeconds": 30,
+      "platform": "TIKTOK"
+    }
+  ],
+  "modelVersion": "claude-sonnet-5-5"
+}

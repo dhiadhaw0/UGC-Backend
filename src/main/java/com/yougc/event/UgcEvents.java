@@ -57,6 +57,10 @@ public final class UgcEvents {
     public record DeadlineReminderDueEvent(UUID campaignId, UUID campaignCreatorId, UUID creatorId, int hoursBefore) {
     }
 
+    /** Nouvel instantané de performances d'un contenu publié (les scores du créateur sont recalculés). */
+    public record InsightRecordedEvent(UUID campaignId, UUID campaignCreatorId, UUID creatorId) {
+    }
+
     public record CampaignPaymentRefundedEvent(UUID campaignId, UUID paymentId, BigDecimal amount, boolean full) {
     }
 }

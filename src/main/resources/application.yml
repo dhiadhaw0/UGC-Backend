@@ -75,6 +75,9 @@ yougc:
     issuer: yougc
     access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
     refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:30}
+  ai:
+    base-url: ${AI_SERVICE_URL:}       # ex. http://localhost:8000 ; vide = service IA inactif
+    token: ${AI_SERVICE_TOKEN:}         # jeton partagé avec le service IA (jamais dans le dépôt)
   storage:
     endpoint: ${S3_ENDPOINT:}
     region: ${S3_REGION:eu-west-3}

@@ -6,6 +6,7 @@ import com.yougc.enums.CreatorCampaignStatus;
 import com.yougc.enums.CreatorTier;
 import com.yougc.enums.DeliverableStatus;
 import com.yougc.enums.DeliverableType;
+import com.yougc.enums.InsightSource;
 import com.yougc.enums.MediaType;
 import com.yougc.enums.PaymentStatus;
 import com.yougc.enums.ShippingStatus;
@@ -149,8 +150,9 @@ public final class UgcDtos {
                                  double brandFitScore, long estimatedViews) {
     }
 
+    /** {@code scoredBy} : AI (service IA ou son cache) ou RULES (formule de repli) ; {@code modelVersion} : version du modèle. */
     public record ShortlistView(UUID campaignId, int expectedCreators, List<ShortlistEntry> entries,
-                                BigDecimal totalPriceOfTop) {
+                                BigDecimal totalPriceOfTop, String scoredBy, String modelVersion) {
     }
 
     /** POST /ugc/campaigns/{id}/shortlist/confirm : sans liste, la plateforme retient les meilleurs profils. */
@@ -206,6 +208,40 @@ public final class UgcDtos {
     public record UgcDeliverableView(UUID id, UUID campaignCreatorId, DeliverableType type, String fileUrl,
                                      MediaType mediaType, long sizeBytes, DeliverableStatus status, int revisionCount,
                                      int maxRevisions, String reviewComment, Instant uploadedAt, Instant reviewedAt) {
+    }
+
+    // ------------------------------------------------------------------ analytics (M13)
+
+    /** POST /ugc/campaign-creators/{id}/insights : saisie manuelle des performances d'un contenu publié. */
+    public record InsightRequest(
+            @NotBlank @Size(max = 1000) @Pattern(regexp = "^https?://\\S+$", message = "must be an http(s) URL") String postUrl,
+            @NotNull @Min(0) Long views,
+            @Min(0) Long likes,
+            @Min(0) Long comments,
+            @Min(0) Long shares,
+            @Min(0) Long saves) {
+    }
+
+    public record InsightView(UUID id, UUID campaignCreatorId, String postUrl, long views, long likes, long comments, long shares,
+                              long saves, BigDecimal engagementRate, InsightSource source, Instant fetchedAt) {
+    }
+
+    /** Une ligne du classement : les créateurs qui ont des chiffres d'abord (rang), les autres à la suite sans rang. */
+    public record CreatorInsightRow(Integer rank, UUID campaignCreatorId, UUID creatorId, String displayName,
+                                    CreatorCampaignStatus status, BigDecimal price, Long views, Long likes, Long comments,
+                                    Long shares, Long saves, BigDecimal engagementRate, BigDecimal cpm, long estimatedViews,
+                                    String postUrl, InsightSource source, Instant fetchedAt) {
+    }
+
+    /**
+     * Indicateurs de campagne. Les coûts ne comptent que les créateurs qui ont des chiffres ({@code reportedSpend}).
+     * {@code estimatedMediaValue} = vues ÷ 1000 × CPM de référence ({@code benchmarkCpm}) ; {@code roi} = (valeur − coût) ÷ coût.
+     */
+    public record CampaignInsightsView(UUID campaignId, String campaignName, int creatorsTotal, int creatorsReporting,
+                                       long views, long likes, long comments, long shares, long saves,
+                                       BigDecimal engagementRate, BigDecimal reportedSpend, BigDecimal cpm,
+                                       BigDecimal benchmarkCpm, BigDecimal estimatedMediaValue, BigDecimal roi,
+                                       long targetReach, BigDecimal reachAchievedPercent, List<CreatorInsightRow> ranking) {
     }
 
     // ------------------------------------------------------------------ logistique

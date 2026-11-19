@@ -51,7 +51,7 @@ public abstract class AbstractIntegrationTest {
 
     /** Faux Stripe : toutes les requêtes sortantes de StripeGateway arrivent ici. */
     protected static final WireMockServer WIREMOCK =
-            new WireMockServer(WireMockConfiguration.options().dynamicPort().extensions(new StripeResponseTransformer()));
+            new WireMockServer(WireMockConfiguration.options().dynamicPort().extensions(new StripeResponseTransformer(), new AiScoreTransformer()));
 
     static {
         WIREMOCK.start();
@@ -77,6 +77,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("yougc.stripe.api-base", WIREMOCK::baseUrl);
+        registry.add("yougc.ai.base-url", WIREMOCK::baseUrl); // le service IA est simulé par WireMock
         registry.add("yougc.storage.endpoint", MINIO::getS3URL);
         registry.add("yougc.storage.access-key", MINIO::getUserName);
         registry.add("yougc.storage.secret-key", MINIO::getPassword);

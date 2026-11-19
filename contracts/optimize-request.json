@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "id": "a",
+      "score": 0.9,
+      "price": 100.0,
+      "tier": "MICRO",
+      "estimatedViews": 20000
+    },
+    {
+      "id": "b",
+      "score": 0.8,
+      "price": 100.0,
+      "tier": "MICRO",
+      "estimatedViews": 30000
+    },
+    {
+      "id": "c",
+      "score": 0.7,
+      "price": 50.0,
+      "tier": "NANO",
+      "estimatedViews": 5000
+    },
+    {
+      "id": "d",
+      "score": 0.2,
+      "price": 40.0,
+      "tier": "NANO",
+      "estimatedViews": 4000
+    }
+  ],
+  "budget": 250.0,
+  "count": 3,
+  "targetReach": 50000,
+  "maxPerTier": {
+    "MICRO": 2
+  }
+}

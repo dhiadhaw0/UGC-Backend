@@ -54,6 +54,8 @@ class OpenApiIT extends AbstractApiTest {
             "POST /api/v1/ugc/campaign-creators/{id}/deliverables", "POST /api/v1/ugc/deliverables/{id}/approve",
             "POST /api/v1/ugc/deliverables/{id}/request-revision", "PUT /api/v1/ugc/campaign-creators/{id}/shipping",
             "POST /api/v1/ugc/campaign-creators/{id}/shipping/received",
+            "POST /api/v1/ugc/campaign-creators/{id}/insights", "GET /api/v1/ugc/campaigns/{id}/insights",
+            "GET /api/v1/ugc/campaigns/{id}/report",
             "GET /api/v1/health");
 
     @Test
