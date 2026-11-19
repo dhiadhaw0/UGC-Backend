@@ -36,6 +36,13 @@ public class BrandProfileService {
         return find(userId).getId();
     }
 
+    /** Utilisateur propriétaire d'un profil marque (pour les notifications et le chat). */
+    @Transactional(readOnly = true)
+    public UUID userIdOfBrand(UUID brandId) {
+        return brands.findById(brandId).map(com.yougc.entity.Brand::getUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("brand", brandId));
+    }
+
     @Transactional
     public BrandView update(UUID userId, BrandUpdate cmd) {
         Brand brand = find(userId);

@@ -7,6 +7,7 @@ import com.yougc.entity.PaymentSplit;
 import com.yougc.entity.Refund;
 import com.yougc.entity.CreatorPayoutAccount;
 import com.yougc.enums.BookingStatus;
+import com.yougc.enums.DisputeDecision;
 import com.yougc.enums.LedgerAccount;
 import com.yougc.enums.PaymentStatus;
 import com.yougc.enums.RefundStatus;
@@ -66,13 +67,14 @@ public class EscrowService {
     private final BookingService bookings;
     private final PlatformSettingsService settings;
     private final IdempotencyService idempotency;
+    private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                          PayoutAccountService payouts, StripeGateway stripe, LedgerService ledger,
                          PaymentStateMachine machine, BookingService bookings, PlatformSettingsService settings,
-                         IdempotencyService idempotency, ApplicationEventPublisher events, Clock clock) {
+                         IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock) {
         this.payments = payments;
         this.splits = splits;
         this.refunds = refunds;
@@ -83,6 +85,7 @@ public class EscrowService {
         this.bookings = bookings;
         this.settings = settings;
         this.idempotency = idempotency;
+        this.audit = audit;
         this.events = events;
         this.clock = clock;
     }
@@ -177,15 +180,29 @@ public class EscrowService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_EXCEEDS_BALANCE",
                     "The refund (" + amount + ") exceeds the funds still in escrow (" + balance + ")");
         }
+        Refund saved = applyRefund(payment, pending, balance, amount, reason, actor.userId(),
+                "refund-" + payment.getId() + "-" + idempotencyKey);
+        audit.record(actor.userId(), "PAYMENT_REFUNDED", "Payment", payment.getId(),
+                Map.of("escrowBalance", balance.toPlainString()),
+                Map.of("refunded", amount.toPlainString(), "reason", reason == null ? "" : reason));
+        return new RefundView(saved.getId(), saved.getAmount(), saved.getCurrency(), saved.getReason(), saved.getStatus(), saved.getCreatedAt());
+    }
+
+    /**
+     * Cœur du remboursement (admin ou litige) : appel Stripe, écriture ESCROW → BRAND, réduction des parts encore en
+     * séquestre (au prorata si partiel), statut du paiement. Le paiement doit être verrouillé par l'appelant.
+     */
+    private Refund applyRefund(Payment payment, List<PaymentSplit> pending, BigDecimal balance, BigDecimal amount,
+                               String reason, UUID requestedBy, String stripeKey) {
         RefundData stripeRefund = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(amount),
-                Map.of("payment_id", payment.getId().toString()), "refund-" + payment.getId() + "-" + idempotencyKey);
+                Map.of("payment_id", payment.getId().toString()), stripeKey);
         RefundStatus status = refundStatus(stripeRefund);
         if (status == RefundStatus.FAILED) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_FAILED", "The payment provider could not refund this payment");
         }
         Refund saved = refunds.save(new Refund(payment.getId(), amount, payment.getCurrency(), reason,
-                stripeRefund.id(), status, actor.userId()));
-        ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.BRAND, amount, "Refund to brand");
+                stripeRefund.id(), status, requestedBy));
+        ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.BRAND, amount, reason == null ? "Refund to brand" : reason);
 
         boolean full = amount.compareTo(balance) == 0;
         if (full) {
@@ -199,8 +216,48 @@ public class EscrowService {
         }
         payments.flush();
         ledger.assertBalanced(payment.getId());
-        events.publishEvent(new PaymentRefundedEvent(bookingId, payment.getId(), amount, full));
-        return new RefundView(saved.getId(), saved.getAmount(), saved.getCurrency(), saved.getReason(), saved.getStatus(), saved.getCreatedAt());
+        events.publishEvent(new PaymentRefundedEvent(payment.getBookingId(), payment.getId(), amount, full));
+        return saved;
+    }
+
+    // ------------------------------------------------------------------ litige
+
+    /**
+     * Règle le séquestre d'un litige (le booking n'est plus DISPUTED : l'appelant l'a fait passer à CANCELLED ou
+     * COMPLETED avant) : BRAND = remboursement complet ; CREATOR = libération complète ; SPLIT = la marque récupère
+     * {@code brandSharePercent} % du séquestre, le reste est libéré. Rien ne se passe si aucun fonds n'est en séquestre.
+     */
+    @Transactional
+    public void settleDispute(UUID disputeId, UUID bookingId, DisputeDecision decision, BigDecimal brandSharePercent,
+                              UUID adminId) {
+        UUID paymentId = payments.findActiveIdByBookingId(bookingId).orElse(null);
+        if (paymentId == null) {
+            return;
+        }
+        Payment payment = payments.findByIdForUpdate(paymentId).orElseThrow();
+        if (payment.getStatus() != PaymentStatus.ESCROWED && payment.getStatus() != PaymentStatus.PARTIALLY_RELEASED) {
+            return;
+        }
+        switch (decision) {
+            case BRAND -> refundRemaining(payment, BigDecimal.ZERO, "Dispute resolved in favour of the brand");
+            case CREATOR -> releaseAllPending(payment);
+            case SPLIT -> {
+                List<PaymentSplit> pending = pendingSplits(payment);
+                BigDecimal balance = sum(pending);
+                BigDecimal refund = balance.multiply(brandSharePercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                if (refund.signum() > 0 && balance.signum() > 0) {
+                    applyRefund(payment, pending, balance, refund, "Dispute split: brand share " + brandSharePercent + " %",
+                            adminId, "dispute-" + disputeId);
+                }
+                releaseAllPending(payment);
+            }
+        }
+    }
+
+    private void releaseAllPending(Payment payment) {
+        for (PaymentSplit split : pendingSplits(payment)) {
+            release(payment.getBookingId(), split.getCreatorId());
+        }
     }
 
     /** Remboursement partiel : chaque part encore en séquestre diminue au prorata (le dernier absorbe l'arrondi). */

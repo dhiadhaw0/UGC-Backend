@@ -39,6 +39,13 @@ class OpenApiIT extends AbstractApiTest {
             "POST /api/v1/bookings/{bookingId}/pay", "GET /api/v1/bookings/{bookingId}/payment",
             "POST /api/v1/bookings/{bookingId}/refund",
             "POST /api/v1/creators/me/payout-account", "GET /api/v1/creators/me/payout-account",
+            "POST /api/v1/bookings/{bookingId}/uploads/presign", "POST /api/v1/bookings/{bookingId}/deliveries",
+            "GET /api/v1/bookings/{bookingId}/deliveries", "POST /api/v1/deliveries/{id}/approve",
+            "POST /api/v1/deliveries/{id}/request-revision",
+            "GET /api/v1/notifications", "POST /api/v1/notifications/{id}/read", "PUT /api/v1/notifications/preferences",
+            "POST /api/v1/devices", "POST /api/v1/bookings/{bookingId}/reviews", "POST /api/v1/bookings/{bookingId}/disputes",
+            "GET /api/v1/admin/payments", "POST /api/v1/admin/disputes/{id}/resolve", "GET /api/v1/admin/dashboard",
+            "PUT /api/v1/admin/rate-ranges", "GET /api/v1/admin/audit-logs",
             "GET /api/v1/health");
 
     @Test

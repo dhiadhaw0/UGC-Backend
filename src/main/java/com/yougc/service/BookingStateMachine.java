@@ -18,6 +18,7 @@ import java.util.UUID;
  * <pre>
  * PENDING → CONFIRMED → IN_PROGRESS → DELIVERED → COMPLETED
  * CANCELLED depuis PENDING ou CONFIRMED ; DISPUTED depuis IN_PROGRESS ou DELIVERED
+ * DISPUTED → COMPLETED (litige tranché pour le créateur ou partagé) ou CANCELLED (tranché pour la marque)
  * </pre>
  */
 @Component
@@ -30,7 +31,7 @@ public class BookingStateMachine {
             BookingStatus.DELIVERED, Set.of(BookingStatus.COMPLETED, BookingStatus.DISPUTED),
             BookingStatus.COMPLETED, Set.of(),
             BookingStatus.CANCELLED, Set.of(),
-            BookingStatus.DISPUTED, Set.of());
+            BookingStatus.DISPUTED, Set.of(BookingStatus.COMPLETED, BookingStatus.CANCELLED));
 
     private final BookingStatusHistoryRepository history;
     private final Clock clock;

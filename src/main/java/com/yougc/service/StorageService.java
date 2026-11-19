@@ -33,6 +33,8 @@ public class StorageService {
 
     static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
     static final Set<String> VIDEO_TYPES = Set.of("video/mp4", "video/quicktime", "video/webm");
+    static final Set<String> AUDIO_TYPES = Set.of("audio/mpeg", "audio/wav", "audio/mp4");
+    static final Set<String> DOCUMENT_TYPES = Set.of("application/pdf");
 
     private final S3Client s3;
     private final S3Presigner presigner;
@@ -53,6 +55,12 @@ public class StorageService {
         if (VIDEO_TYPES.contains(ct)) {
             return MediaType.VIDEO;
         }
+        if (AUDIO_TYPES.contains(ct)) {
+            return MediaType.AUDIO;
+        }
+        if (DOCUMENT_TYPES.contains(ct)) {
+            return MediaType.DOCUMENT;
+        }
         throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
                 "Content type not allowed: " + contentType);
     }
@@ -63,7 +71,7 @@ public class StorageService {
         if (sizeBytes <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "sizeBytes must be positive");
         }
-        long max = type == MediaType.IMAGE ? props.maxImageBytes() : props.maxVideoBytes();
+        long max = type == MediaType.IMAGE || type == MediaType.DOCUMENT ? props.maxImageBytes() : props.maxVideoBytes();
         if (sizeBytes > max) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE",
                     "File exceeds the maximum size of " + max + " bytes for " + type);
@@ -127,6 +135,10 @@ public class StorageService {
             case "video/mp4" -> "mp4";
             case "video/quicktime" -> "mov";
             case "video/webm" -> "webm";
+            case "audio/mpeg" -> "mp3";
+            case "audio/wav" -> "wav";
+            case "audio/mp4" -> "m4a";
+            case "application/pdf" -> "pdf";
             default -> "bin";
         };
     }

@@ -132,6 +132,12 @@ public class Creator extends BaseEntity {
         this.verificationStatus = status;
     }
 
+    /** Note moyenne et nombre d'avis (recalculés par ReviewService). */
+    public void applyRating(BigDecimal average, int count) {
+        this.ratingAvg = average;
+        this.ratingCount = count;
+    }
+
     public UUID getUserId() {
         return userId;
     }

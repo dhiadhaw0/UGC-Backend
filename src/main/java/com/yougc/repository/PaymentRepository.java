@@ -18,6 +18,9 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     Optional<Payment> findByStripePaymentIntentId(String paymentIntentId);
 
+    org.springframework.data.domain.Page<Payment> findByStatus(com.yougc.enums.PaymentStatus status,
+                                                               org.springframework.data.domain.Pageable pageable);
+
     /**
      * Identifiants seuls : on les utilise pour poser le verrou AVANT de charger l'entité (sinon Hibernate garde
      * l'état lu avant le verrou et une opération concurrente provoque un conflit de version).

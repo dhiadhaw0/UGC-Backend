@@ -174,6 +174,27 @@ public class ChatService {
         return participants.existsByConversationIdAndUserId(conversationId, userId);
     }
 
+    /** Les autres participants d'une conversation (destinataires des notifications de nouveau message). */
+    @Transactional(readOnly = true)
+    public List<UUID> otherParticipants(UUID conversationId, UUID senderId) {
+        return participants.findByConversationId(conversationId).stream()
+                .map(ConversationParticipant::getUserId).filter(u -> !u.equals(senderId)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UUID bookingOfConversation(UUID conversationId) {
+        return conversations.findById(conversationId).map(Conversation::getBookingId).orElse(null);
+    }
+
+    /** Début du message (pour la notification de nouveau message). */
+    @Transactional(readOnly = true)
+    public String preview(UUID messageId) {
+        return messages.findById(messageId)
+                .map(m -> m.getContent() == null || m.getContent().isBlank() ? "[fichier]"
+                        : m.getContent().length() > 120 ? m.getContent().substring(0, 120) + "…" : m.getContent())
+                .orElse("");
+    }
+
     private void requireParticipant(UUID userId, UUID conversationId) {
         if (!isParticipant(userId, conversationId)) {
             throw new ResourceNotFoundException("conversation", conversationId);

@@ -48,6 +48,11 @@ public class RateRange extends BaseEntity {
         this.maxRate = maxRate;
     }
 
+    public void updateBounds(BigDecimal minRate, BigDecimal maxRate) {
+        this.minRate = minRate;
+        this.maxRate = maxRate;
+    }
+
     public boolean contains(BigDecimal rate) {
         return rate != null && rate.compareTo(minRate) >= 0 && rate.compareTo(maxRate) <= 0;
     }

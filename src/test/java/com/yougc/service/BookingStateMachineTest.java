@@ -44,7 +44,7 @@ class BookingStateMachineTest {
             BookingStatus.DELIVERED, EnumSet.of(BookingStatus.COMPLETED, BookingStatus.DISPUTED),
             BookingStatus.COMPLETED, EnumSet.noneOf(BookingStatus.class),
             BookingStatus.CANCELLED, EnumSet.noneOf(BookingStatus.class),
-            BookingStatus.DISPUTED, EnumSet.noneOf(BookingStatus.class));
+            BookingStatus.DISPUTED, EnumSet.of(BookingStatus.COMPLETED, BookingStatus.CANCELLED));
 
     @BeforeEach
     void setUp() {

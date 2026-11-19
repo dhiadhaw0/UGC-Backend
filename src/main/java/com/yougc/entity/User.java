@@ -53,6 +53,9 @@ public class User extends BaseEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    @Column(name = "locale", nullable = false)
+    private String locale = "fr";
+
     protected User() {
         // JPA
     }
@@ -109,6 +112,14 @@ public class User extends BaseEntity {
         this.lastName = lastName;
         this.phone = phone;
         this.avatarUrl = avatarUrl;
+    }
+
+    public void changeLocale(String locale) {
+        this.locale = locale;
+    }
+
+    public String getLocale() {
+        return locale;
     }
 
     public String getEmail() {

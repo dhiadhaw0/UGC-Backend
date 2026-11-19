@@ -503,6 +503,83 @@ public class BookingService {
         return members.existsByBookingIdAndCreatorId(bookingId, creatorId);
     }
 
+    // ------------------------------------------------------------------ livraison et litiges (phase 6)
+
+    /** Accès contrôlé à un booking : admin, marque propriétaire ou créateur membre (sinon 404). */
+    @Transactional(readOnly = true)
+    public Booking requireAccess(Actor actor, UUID bookingId) {
+        return accessible(actor, bookingId);
+    }
+
+    /** Premier upload : CONFIRMED → IN_PROGRESS (sans effet si le booking est déjà plus loin). */
+    @Transactional
+    public void startProduction(UUID bookingId, UUID changedBy) {
+        Booking b = lock(bookingId);
+        if (b.getStatus() == BookingStatus.CONFIRMED) {
+            bookingMachine.transition(b, BookingStatus.IN_PROGRESS, changedBy, "First upload");
+        }
+    }
+
+    /** Tous les livrables soumis : IN_PROGRESS → DELIVERED. */
+    @Transactional
+    public void markDelivered(UUID bookingId) {
+        Booking b = lock(bookingId);
+        if (b.getStatus() == BookingStatus.IN_PROGRESS) {
+            bookingMachine.transition(b, BookingStatus.DELIVERED, null, "All deliveries submitted");
+        }
+    }
+
+    /** Tous les livrables approuvés : DELIVERED → COMPLETED. */
+    @Transactional
+    public void complete(UUID bookingId) {
+        Booking b = lock(bookingId);
+        if (b.getStatus() == BookingStatus.DELIVERED) {
+            bookingMachine.transition(b, BookingStatus.COMPLETED, null, "All deliveries approved");
+        }
+    }
+
+    /** Ouverture d'un litige : IN_PROGRESS | DELIVERED → DISPUTED (les fonds sont alors gelés). */
+    @Transactional
+    public void markDisputed(UUID bookingId, UUID changedBy, String reason) {
+        bookingMachine.transition(lock(bookingId), BookingStatus.DISPUTED, changedBy, reason);
+    }
+
+    /** Décision de l'admin : DISPUTED → COMPLETED ou CANCELLED. */
+    @Transactional
+    public void settleDisputedBooking(UUID bookingId, BookingStatus target, UUID adminId, String reason) {
+        bookingMachine.transition(lock(bookingId), target, adminId, reason);
+    }
+
+    /** Utilisateurs concernés par un booking : la marque et les créateurs qui ont accepté. */
+    public record Participants(UUID brandUserId, UUID brandId, java.util.List<UUID> creatorUserIds) {
+    }
+
+    @Transactional(readOnly = true)
+    public Participants participantsOf(UUID bookingId) {
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("booking", bookingId));
+        List<UUID> creatorUsers = members.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
+                .filter(m -> m.getInviteStatus() == MemberInviteStatus.ACCEPTED)
+                .map(m -> creators.findById(m.getCreatorId()).map(Creator::getUserId).orElse(null))
+                .filter(java.util.Objects::nonNull).toList();
+        return new Participants(brands.userIdOfBrand(b.getBrandId()), b.getBrandId(), creatorUsers);
+    }
+
+    /** Utilisateurs-créateurs d'un membre de booking (invitation, remplacement). */
+    @Transactional(readOnly = true)
+    public UUID userIdOfMember(UUID memberId) {
+        return members.findById(memberId).map(m -> creators.findById(m.getCreatorId()).map(Creator::getUserId).orElse(null))
+                .orElse(null);
+    }
+
+    /** Utilisateurs-créateurs invités (en attente de réponse) d'un booking. */
+    @Transactional(readOnly = true)
+    public java.util.List<UUID> invitedUserIds(UUID bookingId) {
+        return members.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
+                .filter(m -> m.getInviteStatus() == MemberInviteStatus.INVITED)
+                .map(m -> creators.findById(m.getCreatorId()).map(Creator::getUserId).orElse(null))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
     // ------------------------------------------------------------------ tâches planifiées
 
     /** Invitations sans réponse après le délai (48 h par défaut) : EXPIRED + remplacement. @return nombre traité. */

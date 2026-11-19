@@ -84,6 +84,17 @@ public class UserService {
         return toView(user);
     }
 
+    /** Langue des e-mails et notifications (fr par défaut). */
+    @Transactional(readOnly = true)
+    public String localeOf(UUID id) {
+        return find(id).getLocale();
+    }
+
+    @Transactional
+    public void changeLocale(UUID id, String locale) {
+        find(id).changeLocale(locale);
+    }
+
     @Transactional
     public void markEmailVerified(UUID id) {
         find(id).verifyEmail();

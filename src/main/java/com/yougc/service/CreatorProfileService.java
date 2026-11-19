@@ -91,6 +91,13 @@ public class CreatorProfileService {
         return findByUserId(userId).getId();
     }
 
+    /** Utilisateur propriétaire d'un profil créateur (notifications). */
+    @Transactional(readOnly = true)
+    public UUID userIdOfCreator(UUID creatorId) {
+        return creators.findById(creatorId).map(Creator::getUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("creator", creatorId));
+    }
+
     private Creator findByUserId(UUID userId) {
         return creators.findByUserId(userId).orElseThrow(() -> new ResourceNotFoundException("creator profile", userId));
     }
