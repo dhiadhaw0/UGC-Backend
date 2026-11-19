@@ -4,6 +4,8 @@ spring:
     show-sql: false
 
 yougc:
+  scheduling:
+    enabled: false # les tâches sont appelées explicitement par les tests (horloge simulée)
   cors:
     allowed-origins: http://localhost:3000
   jwt:

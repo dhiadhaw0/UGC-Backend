@@ -20,7 +20,7 @@ spec.** Si tu dois dévier ou si la spec est ambiguë : dis-le et pose la questi
 1. **Structure en couches par type technique (choix du propriétaire, remplace le « un package par module » de la spec)** :
    un seul dossier par type, tous les fichiers du même type dedans, quel que soit le module métier :
    `controller/` · `service/` · `repository/` · `entity/` · `dto/` · `mapper/` · `enums/` · `event/` ·
-   `listener/` · `exception/` · `security/` · `config/` · `util/`. Les modules M01–M16 restent un découpage
+   `listener/` · `scheduler/` · `exception/` · `security/` · `config/` · `util/`. Les modules M01–M16 restent un découpage
    fonctionnel (noms de classes, préfixes), pas un découpage de packages. Dépendances autorisées :
    controller → service → repository → entity ; un contrôleur ne touche jamais un repository ni une entité
    (imposé par `ArchitectureTest`).

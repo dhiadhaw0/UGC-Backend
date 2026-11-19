@@ -2,7 +2,11 @@ package com.yougc.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yougc.enums.AccountStatus;
+import com.yougc.enums.UserType;
+import com.yougc.security.JwtService;
 import com.yougc.service.UserService;
+import com.yougc.dto.UserView;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -36,6 +40,12 @@ public abstract class AbstractApiTest extends AbstractIntegrationTest {
 
     @Autowired
     protected TestData testData;
+
+    @Autowired
+    protected JwtService jwtService;
+
+    @Autowired
+    protected TestEvents events;
 
     /** Compte connecté : jetons + identifiants. */
     public record Account(UUID userId, String email, String accessToken, String refreshToken) {
@@ -124,5 +134,13 @@ public abstract class AbstractApiTest extends AbstractIntegrationTest {
     protected void verifyCreator(Account admin, UUID creatorId) throws Exception {
         postJson("/api/v1/admin/creators/" + creatorId + "/verify", admin.accessToken(),
                 Map.of("decision", "VERIFIED")).andExpect(status().isOk());
+    }
+
+    /** Jeton d'accès d'un créateur inséré directement en base (sans passer par l'inscription et le login). */
+    protected Account accountOfCreator(UUID creatorId) {
+        UUID userId = testData.userIdOf(creatorId);
+        String token = jwtService.issue(new UserView(userId, "fx@test.yougc.com", UserType.CREATOR, null, null, null,
+                null, true, AccountStatus.ACTIVE, null, null)).value();
+        return new Account(userId, "fx@test.yougc.com", token, null);
     }
 }

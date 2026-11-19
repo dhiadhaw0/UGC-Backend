@@ -1,0 +1,28 @@
+package com.yougc.repository;
+
+import com.yougc.entity.BookingMember;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface BookingMemberRepository extends JpaRepository<BookingMember, UUID> {
+
+    List<BookingMember> findByBookingIdOrderByCreatedAtAsc(UUID bookingId);
+
+    List<BookingMember> findByBookingIdIn(Collection<UUID> bookingIds);
+
+    Optional<BookingMember> findByIdAndBookingId(UUID id, UUID bookingId);
+
+    boolean existsByBookingIdAndCreatorId(UUID bookingId, UUID creatorId);
+
+    /** Invitations restées sans réponse après leur échéance. */
+    @Query("select m from BookingMember m where m.inviteStatus = com.yougc.enums.MemberInviteStatus.INVITED "
+            + "and m.expiresAt is not null and m.expiresAt <= :now order by m.expiresAt asc")
+    List<BookingMember> findExpiredInvites(@Param("now") Instant now);
+}

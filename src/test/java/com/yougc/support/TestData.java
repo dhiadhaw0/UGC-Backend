@@ -35,6 +35,10 @@ public class TestData {
         return creator(role, tier, location, rate, rate + 50, rating, 5, true, true);
     }
 
+    public UUID userIdOf(UUID creatorId) {
+        return jdbc.queryForObject("SELECT user_id FROM creators WHERE id = ?", UUID.class, creatorId);
+    }
+
     public void block(UUID creatorId, LocalDate from, LocalDate to) {
         jdbc.update("INSERT INTO creator_availability (creator_id, start_date, end_date, kind) VALUES (?, ?, ?, 'BLOCKED')",
                 creatorId, from, to);

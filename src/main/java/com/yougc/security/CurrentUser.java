@@ -1,5 +1,7 @@
 package com.yougc.security;
 
+import com.yougc.dto.Actor;
+import com.yougc.enums.UserType;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -20,6 +22,17 @@ public final class CurrentUser {
             throw new AuthenticationCredentialsNotFoundException("No authenticated user");
         }
         return UUID.fromString(jwt.getSubject());
+    }
+
+    /** Utilisateur connecté et son type (BRAND / CREATOR / ADMIN), pour les services. */
+    public static Actor actor() {
+        UUID id = id();
+        for (UserType type : UserType.values()) {
+            if (hasRole(type.name())) {
+                return new Actor(id, type);
+            }
+        }
+        throw new AuthenticationCredentialsNotFoundException("No recognised role");
     }
 
     public static boolean hasRole(String role) {

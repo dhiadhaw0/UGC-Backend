@@ -176,6 +176,28 @@ public class MatchingService {
         }
     }
 
+    /** Un créateur éligible et le tarif retenu pour une mission. */
+    public record EligibleCreator(UUID creatorId, BigDecimal rate) {
+    }
+
+    /** Créateurs éligibles pour un rôle et un palier sur la timeline du brief, du meilleur au moins bon. */
+    @Transactional(readOnly = true)
+    public List<EligibleCreator> eligibleCreators(Brief brief, CreativeRole role, BudgetTier tier) {
+        return rankedCandidates(brief, role, tier).stream()
+                .map(r -> new EligibleCreator(r.creator().getId(), r.rate())).toList();
+    }
+
+    /** Compose une équipe pour des postes donnés dans un budget (utilisé pour les propositions de campagne). */
+    @Transactional(readOnly = true)
+    public Optional<List<Pick>> composeTeam(Brief brief, List<CreativeRole> slots, BudgetTier tier, BigDecimal budget) {
+        Map<CreativeRole, List<Candidate>> candidates = new EnumMap<>(CreativeRole.class);
+        for (CreativeRole role : new HashSet<>(slots)) {
+            candidates.put(role, rankedCandidates(brief, role, tier).stream()
+                    .map(r -> new Candidate(r.creator().getId(), r.rate())).toList());
+        }
+        return builder.build(slots, candidates, budget);
+    }
+
     private record Ranked(Creator creator, BigDecimal rate, int proximity) {
     }
 
@@ -249,11 +271,11 @@ public class MatchingService {
         Brief brief = owned(userId, briefId);
         SuggestedTeam team = teams.findByIdAndBriefId(teamId, briefId)
                 .orElseThrow(() -> new ResourceNotFoundException("suggested team", teamId));
-        if (brief.getStatus() != BriefStatus.MATCHED) {
-            throw new ConflictException("BRIEF_NOT_MATCHED", "A team can only be selected on a MATCHED brief");
-        }
         if (teams.existsByBriefIdAndStatus(briefId, ProposalStatus.ACCEPTED)) {
             throw new ConflictException("PROPOSAL_ALREADY_SELECTED", "A team was already selected for this brief");
+        }
+        if (brief.getStatus() != BriefStatus.MATCHED) {
+            throw new ConflictException("BRIEF_NOT_MATCHED", "A team can only be selected on a MATCHED brief");
         }
         proposalMachine.transition(team, ProposalStatus.ACCEPTED);
         teams.findByBriefIdOrderByBudgetTierAscCreatedAtAsc(briefId).stream()
@@ -270,14 +292,14 @@ public class MatchingService {
     @Transactional
     public BasketView saveBasket(UUID userId, UUID briefId, List<MemberSelection> selection) {
         Brief brief = owned(userId, briefId);
+        if (teams.existsByBriefIdAndStatus(briefId, ProposalStatus.ACCEPTED)) {
+            throw new ConflictException("PROPOSAL_ALREADY_SELECTED", "A team was already selected for this brief");
+        }
         if (brief.getBookingMode() != BookingMode.BUILD) {
             throw new ConflictException("BOOKING_MODE_MISMATCH", "This brief uses booking mode " + brief.getBookingMode());
         }
         if (brief.getStatus() != BriefStatus.SUBMITTED && brief.getStatus() != BriefStatus.MATCHED) {
             throw new ConflictException("BRIEF_NOT_SUBMITTED", "The brief must be SUBMITTED to build a team");
-        }
-        if (teams.existsByBriefIdAndStatus(briefId, ProposalStatus.ACCEPTED)) {
-            throw new ConflictException("PROPOSAL_ALREADY_SELECTED", "A team was already selected for this brief");
         }
         List<Resolved> resolved = resolveMembers(brief, selection);
         List<Pick> picks = resolved.stream().map(r -> new Pick(r.creator().getId(), r.role(), r.rate())).toList();
@@ -309,14 +331,14 @@ public class MatchingService {
     @Transactional
     public TeamView createCurated(UUID briefId, CuratedTeamRequest request) {
         Brief brief = briefs.findById(briefId).orElseThrow(() -> new ResourceNotFoundException("brief", briefId));
+        if (teams.existsByBriefIdAndStatus(briefId, ProposalStatus.ACCEPTED)) {
+            throw new ConflictException("PROPOSAL_ALREADY_SELECTED", "A team was already selected for this brief");
+        }
         if (brief.getBookingMode() != BookingMode.CURATED) {
             throw new ConflictException("BOOKING_MODE_MISMATCH", "This brief uses booking mode " + brief.getBookingMode());
         }
         if (brief.getStatus() != BriefStatus.SUBMITTED && brief.getStatus() != BriefStatus.MATCHED) {
             throw new ConflictException("BRIEF_NOT_SUBMITTED", "The brief must be SUBMITTED to receive curated teams");
-        }
-        if (teams.existsByBriefIdAndStatus(briefId, ProposalStatus.ACCEPTED)) {
-            throw new ConflictException("PROPOSAL_ALREADY_SELECTED", "A team was already selected for this brief");
         }
         List<Resolved> resolved = resolveMembers(brief, request.members());
         List<Pick> picks = resolved.stream().map(r -> new Pick(r.creator().getId(), r.role(), r.rate())).toList();

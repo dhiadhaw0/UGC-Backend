@@ -113,11 +113,11 @@ public class CampaignProposalService {
         Brief brief = owned(userId, briefId);
         CampaignProposal proposal = proposals.findByIdAndBriefId(proposalId, briefId)
                 .orElseThrow(() -> new ResourceNotFoundException("campaign proposal", proposalId));
-        if (brief.getStatus() != BriefStatus.MATCHED) {
-            throw new ConflictException("BRIEF_NOT_MATCHED", "A proposal can only be selected on a MATCHED brief");
-        }
         if (proposals.existsByBriefIdAndStatus(briefId, ProposalStatus.ACCEPTED)) {
             throw new ConflictException("PROPOSAL_ALREADY_SELECTED", "A proposal was already selected for this brief");
+        }
+        if (brief.getStatus() != BriefStatus.MATCHED) {
+            throw new ConflictException("BRIEF_NOT_MATCHED", "A proposal can only be selected on a MATCHED brief");
         }
         proposalMachine.transition(proposal, ProposalStatus.ACCEPTED);
         proposals.findByBriefIdOrderByTotalCostAsc(briefId).stream()

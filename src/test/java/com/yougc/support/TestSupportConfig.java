@@ -24,4 +24,9 @@ public class TestSupportConfig {
     public TestData testData(JdbcTemplate jdbc) {
         return new TestData(jdbc);
     }
+
+    @Bean
+    public TestEvents testEvents() {
+        return new TestEvents();
+    }
 }
