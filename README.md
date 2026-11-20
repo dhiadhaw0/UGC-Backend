@@ -10,6 +10,7 @@ Java 21 · Spring Boot 3.5 · PostgreSQL 16 + Flyway · Redis · S3 (MinIO en lo
 | [docs/YOUGC_SPEC.md](docs/YOUGC_SPEC.md) | Source de vérité : modules, tables, machines à états, endpoints |
 | [docs/openapi.json](docs/openapi.json) | Schéma OpenAPI publié (génération du client Dart) |
 | [docs/yougc.postman_collection.json](docs/yougc.postman_collection.json) | Collection Postman (une requête par endpoint) |
+| [docs/FLUTTER_PROMPT.md](docs/FLUTTER_PROMPT.md) | Prompt de construction des applications Flutter (Marque, Créateur, back-office) |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Exploitation : alertes, incidents, sauvegardes, RGPD, premier déploiement |
 | [docs/DECISIONS_A_VALIDER.md](docs/DECISIONS_A_VALIDER.md) | Décisions à valider et reste à faire |
 | [CLAUDE.md](CLAUDE.md) | Règles de code du projet |
