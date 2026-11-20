@@ -52,10 +52,17 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true # buckets : permet l'alerte de latence p95 (ops/prometheus-alerts.yml)
+  health:
+    mail:
+      enabled: false # une panne SMTP ne doit pas rendre l'application « indisponible » pour l'orchestrateur (base et Redis, si)
 
 springdoc:
   api-docs:

@@ -9,6 +9,8 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.Retry;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.github.resilience4j.retry.RetryRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +23,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -37,13 +40,16 @@ public class AiHttpClient {
     private final ObjectMapper mapper;
     private final CircuitBreakerRegistry breakers;
     private final RetryRegistry retries;
+    private final MeterRegistry metrics;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
 
-    public AiHttpClient(AiProperties props, ObjectMapper mapper, CircuitBreakerRegistry breakers, RetryRegistry retries) {
+    public AiHttpClient(AiProperties props, ObjectMapper mapper, CircuitBreakerRegistry breakers, RetryRegistry retries,
+                        MeterRegistry metrics) {
         this.props = props;
         this.mapper = mapper;
         this.breakers = breakers;
         this.retries = retries;
+        this.metrics = metrics;
     }
 
     public boolean configured() {
@@ -74,10 +80,22 @@ public class AiHttpClient {
             return answer;
         };
         Supplier<T> guarded = Retry.decorateSupplier(retry, CircuitBreaker.decorateSupplier(breaker, attempt));
+        long started = System.nanoTime();
+        String outcome = "ok";
         try {
             return guarded.get();
         } catch (CallNotPermittedException e) {
+            outcome = "circuit_open";
             throw new AiUnavailableException("The AI service circuit breaker is open (" + name + ")", e);
+        } catch (AiRejectedException e) {
+            outcome = "rejected";
+            throw e;
+        } catch (AiUnavailableException e) {
+            outcome = "unavailable";
+            throw e;
+        } finally {
+            Timer.builder("yougc.ai.requests").tag("name", name).tag("outcome", outcome).register(metrics)
+                    .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
         }
     }
 

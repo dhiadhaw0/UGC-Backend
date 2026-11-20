@@ -4,6 +4,7 @@ import com.yougc.service.BookingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,7 @@ public class InviteExpiryJob {
         this.bookings = bookings;
     }
 
+    @SchedulerLock(name = "inviteExpiry", lockAtMostFor = "PT5M", lockAtLeastFor = "PT20S")
     @Scheduled(fixedDelayString = "${yougc.scheduling.invite-expiry-ms:60000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void run() {
         int expired = bookings.expireInvites();

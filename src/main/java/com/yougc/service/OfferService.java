@@ -40,9 +40,11 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Offres en masse (M12) : la marque met les offres en file, une tâche les envoie à la cadence
@@ -256,10 +258,23 @@ public class OfferService {
         Page<CampaignCreator> page = status == null ? campaignCreators.findByCreatorId(creatorId, safe)
                 : campaignCreators.findByCreatorIdAndStatus(creatorId, status, safe);
         // Un créateur ne voit que les offres déjà envoyées (jamais celles encore en file ou à l'état de shortlist).
+        List<CampaignCreator> sent = page.getContent().stream().filter(CampaignCreator::isOfferSent).toList();
+        // Campagnes, briefs, marques et envois chargés par lots (4 requêtes pour toute la page, pas 4 par offre).
+        Map<UUID, UgcCampaign> byCampaign = campaigns.campaignsById(sent.stream().map(CampaignCreator::getCampaignId).collect(Collectors.toSet()));
+        Map<UUID, UgcBrief> briefByCampaign = sent.isEmpty() ? Map.of() : briefs.findByCampaignIdIn(byCampaign.keySet()).stream()
+                .collect(Collectors.toMap(UgcBrief::getCampaignId, b -> b));
+        Map<UUID, String> brandNames = sent.isEmpty() ? Map.of() : brandRepository.findAllById(
+                byCampaign.values().stream().map(UgcCampaign::getBrandId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(com.yougc.entity.Brand::getId, com.yougc.entity.Brand::getCompanyName));
+        Map<UUID, ShippingStatus> shippingByCc = sent.isEmpty() ? Map.of() : shippings.findByCampaignCreatorIdIn(
+                sent.stream().map(CampaignCreator::getId).toList()).stream()
+                .collect(Collectors.toMap(com.yougc.entity.UgcShipping::getCampaignCreatorId, com.yougc.entity.UgcShipping::getStatus));
         List<OfferView> views = new ArrayList<>();
-        for (CampaignCreator cc : page.getContent()) {
-            if (cc.isOfferSent()) {
-                views.add(view(cc, campaigns.campaignById(cc.getCampaignId())));
+        for (CampaignCreator cc : sent) {
+            UgcCampaign campaign = byCampaign.get(cc.getCampaignId());
+            if (campaign != null) {
+                views.add(view(cc, campaign, briefByCampaign.get(campaign.getId()), brandNames.getOrDefault(campaign.getBrandId(), ""),
+                        shippingByCc.get(cc.getId())));
             }
         }
         return new PageResponse<>(views, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
@@ -269,6 +284,10 @@ public class OfferService {
         UgcBrief brief = briefs.findByCampaignId(campaign.getId()).orElse(null);
         String brand = brandRepository.findById(campaign.getBrandId()).map(b -> b.getCompanyName()).orElse("");
         ShippingStatus shipping = shippings.findByCampaignCreatorId(cc.getId()).map(s -> s.getStatus()).orElse(null);
+        return view(cc, campaign, brief, brand, shipping);
+    }
+
+    private OfferView view(CampaignCreator cc, UgcCampaign campaign, UgcBrief brief, String brand, ShippingStatus shipping) {
         return new OfferView(cc.getId(), campaign.getId(), campaign.getName(), brand, campaign.getObjective(), campaign.getProductType(),
                 campaign.getTone(), brief == null ? null : brief.getGeneratedText(), brief == null ? null : brief.getGuidelines(),
                 cc.getPrice(), cc.getStatus(), campaign.isShipsProduct(), campaign.getStartDate(), campaign.getEndDate(),

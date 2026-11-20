@@ -15,6 +15,7 @@ import com.yougc.util.BrandFitFormula;
 import com.yougc.util.BrandFitFormula.Components;
 import com.yougc.util.UgcBrandFit;
 import com.yougc.util.UgcFeatures;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
@@ -54,9 +55,10 @@ public class AiUgcScoringService implements UgcScoringService {
     private final AiFeatureFlag flag;
     private final AiProperties props;
     private final ObjectMapper mapper;
+    private final MeterRegistry metrics;
 
     public AiUgcScoringService(RulesScoringService rules, AiScoringClient client, ScoreCache cache, AiPredictionLogger logger,
-                               AiFeatureFlag flag, AiProperties props, ObjectMapper mapper) {
+                               AiFeatureFlag flag, AiProperties props, ObjectMapper mapper, MeterRegistry metrics) {
         this.rules = rules;
         this.client = client;
         this.cache = cache;
@@ -64,6 +66,7 @@ public class AiUgcScoringService implements UgcScoringService {
         this.flag = flag;
         this.props = props;
         this.mapper = mapper;
+        this.metrics = metrics;
     }
 
     @Override
@@ -119,6 +122,9 @@ public class AiUgcScoringService implements UgcScoringService {
         }
         cache.putAll(fresh);
         logger.log(journal);
+        metrics.counter("yougc.ai.cache", "result", "hit").increment(inputs.size() - missing.size());
+        metrics.counter("yougc.ai.cache", "result", "miss").increment(missing.size());
+        metrics.counter("yougc.ai.scoring", "source", everythingFromAi ? SOURCE_AI : SOURCE_RULES).increment();
         return everythingFromAi && aiVersion != null
                 ? new Outcome(List.of(results), SOURCE_AI, aiVersion)
                 : new Outcome(List.of(results), SOURCE_RULES, UgcBrandFit.FORMULA_VERSION);

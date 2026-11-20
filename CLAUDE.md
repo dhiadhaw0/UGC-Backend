@@ -55,6 +55,12 @@ financières et de booking (`VersionedEntity`), `deleted_at` (pas de suppression
 | Compiler sans tests | `./mvnw -DskipTests package` |
 | Service IA (FastAPI, `ai-service/`) : tests | `cd ai-service && python -m pytest -q` (voir `ai-service/README.md`) |
 | Service IA : docker | `docker compose --profile ai up -d` (variable `AI_SERVICE_TOKEN` requise) |
+| Régénérer le schéma OpenAPI publié | `./mvnw verify -Dit.test=OpenApiIT -Dyougc.export-docs=true` puis `python ops/openapi_to_postman.py` |
+| Image de production / déploiement | `docker build -t yougc-backend .` · `docker compose -f docker-compose.prod.yml --env-file .env up -d --build` |
+
+Toute nouvelle route doit apparaître dans `docs/openapi.json` (`OpenApiIT` échoue sinon), toute nouvelle variable
+d'environnement dans `.env.example` (`ConfigurationAuditTest`), toute clé étrangère doit avoir un index (`IndexAuditIT`),
+tout `@Scheduled` un `@SchedulerLock` (`SchedulerLockTest`). Exploitation : `docs/RUNBOOK.md`, alertes : `ops/`.
 
 - Swagger UI : <http://localhost:8080/swagger-ui.html> · OpenAPI : `/v3/api-docs` · Health : `/api/v1/health`
 - MinIO console : <http://localhost:9001> · MailHog : <http://localhost:8025>

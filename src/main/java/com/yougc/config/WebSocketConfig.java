@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * WebSocket STOMP natif sur {@code /ws} (sans SockJS : les apps Flutter utilisent un WebSocket standard).
  * Envoi : {@code /app/chat.send} ; abonnement : {@code /topic/conversations/{id}} ; erreurs : {@code /user/queue/errors}.
- * Broker en mémoire : un relais Redis pub/sub sera ajouté pour le multi-instances (phase 9).
+ * Broker en mémoire par instance ; le relais Redis pub/sub ({@code ChatRelay}) relie les instances entre elles.
  */
 @Configuration
 @EnableWebSocketMessageBroker

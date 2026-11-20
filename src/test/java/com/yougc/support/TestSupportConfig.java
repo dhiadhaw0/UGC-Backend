@@ -20,6 +20,12 @@ public class TestSupportConfig {
         return new RecordingEmailSender();
     }
 
+    /** static : un BeanPostProcessor doit exister avant les autres beans. */
+    @Bean
+    public static org.springframework.beans.factory.config.BeanPostProcessor statementCountingDataSource() {
+        return StatementCounter.countingPostProcessor();
+    }
+
     @Bean
     public TestData testData(JdbcTemplate jdbc) {
         return new TestData(jdbc);

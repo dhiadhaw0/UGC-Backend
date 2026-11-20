@@ -1,0 +1,110 @@
+# Règles d'alerte Prometheus du backend YouGC (à référencer dans rule_files de prometheus.yml).
+# Les métriques sont exposées par /actuator/prometheus (réservé au rôle ADMIN, jamais publié par le proxy).
+groups:
+  - name: yougc-money
+    rules:
+      - alert: LedgerUnbalanced
+        # Contrôle quotidien du grand livre (LedgerAuditJob) : un paiement dont les écritures ne s'annulent pas.
+        expr: yougc_ledger_unbalanced_payments > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Grand livre déséquilibré ({{ $value }} paiement(s))"
+          runbook: "Voir docs/RUNBOOK.md#grand-livre-desequilibre : geler les décaissements, lister les paiements dans les logs ALERT."
+
+      - alert: StripeWebhookSignatureFailures
+        # Signature invalide : mauvais secret de webhook, ou tentative de falsification.
+        expr: sum(increase(yougc_stripe_webhooks_total{outcome="invalid_signature"}[10m])) > 0
+        for: 0m
+        labels: {severity: critical}
+        annotations:
+          summary: "Webhooks Stripe rejetés pour signature invalide"
+          runbook: "docs/RUNBOOK.md#webhooks-stripe"
+
+      - alert: StripeWebhookProcessingFailures
+        # Événement reçu mais non traité (Stripe le rejouera) : si ça persiste, l'escrow n'avance plus.
+        expr: sum(increase(yougc_stripe_webhooks_total{outcome="failed"}[15m])) > 0
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "Des événements Stripe échouent depuis 15 minutes"
+          runbook: "docs/RUNBOOK.md#webhooks-stripe"
+
+      - alert: StripeCircuitBreakerOpen
+        expr: sum(increase(yougc_stripe_calls_seconds_count{outcome="circuit_open"}[5m])) > 0
+        for: 0m
+        labels: {severity: critical}
+        annotations:
+          summary: "Disjoncteur Stripe ouvert : paiements et virements refusés (503)"
+          runbook: "docs/RUNBOOK.md#stripe-indisponible"
+
+      - alert: StripeErrorRateHigh
+        expr: |
+          sum(rate(yougc_stripe_calls_seconds_count{outcome=~"unavailable|rejected"}[10m]))
+            / sum(rate(yougc_stripe_calls_seconds_count[10m])) > 0.2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Plus de 20 % d'appels Stripe en erreur"
+
+  - name: yougc-platform
+    rules:
+      - alert: Http5xxRateHigh
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Plus de 2 % de réponses 5xx"
+
+      - alert: ApiLatencyHigh
+        # Objectif de la spec : 95 % des requêtes simples sous 300 ms.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m]))) > 0.3
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Latence p95 supérieure à 300 ms"
+
+      - alert: RateLimiterUnavailable
+        # Redis injoignable : la limitation de débit laisse passer (fail-open) tant que Redis est en panne.
+        expr: sum(increase(yougc_ratelimit_unavailable_total[5m])) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Limitation de débit désactivée (Redis injoignable)"
+
+      - alert: RateLimitRejectionsSpike
+        expr: sum(rate(yougc_ratelimit_rejected_total{rule=~"login|register|recovery"}[5m])) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Rafale de refus 429 sur l'authentification (force brute ?)"
+
+      - alert: DatabasePoolSaturated
+        expr: hikaricp_connections_pending > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Des requêtes attendent une connexion PostgreSQL depuis 5 minutes"
+
+  - name: yougc-ai
+    rules:
+      - alert: AiFallbackRateHigh
+        # La plateforme reste utilisable (formule Java) mais le matching est dégradé.
+        expr: |
+          sum(increase(yougc_ai_scoring_total{source="rules"}[1h]))
+            / sum(increase(yougc_ai_scoring_total[1h])) > 0.5
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Plus de la moitié des classements UGC se font sans le service IA"
+
+      - alert: AiServiceErrors
+        expr: |
+          sum(rate(yougc_ai_requests_seconds_count{outcome=~"unavailable|circuit_open"}[10m])) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Le service IA est indisponible ou son disjoncteur est ouvert"

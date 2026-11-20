@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yougc.config.StripeProperties;
 import com.yougc.exception.ApiException;
 import com.yougc.util.StripeSignature;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -37,15 +38,17 @@ public class StripeWebhookService {
     private final PaymentService payments;
     private final PayoutAccountService payouts;
     private final Clock clock;
+    private final MeterRegistry metrics;
 
     public StripeWebhookService(StripeProperties props, JdbcClient jdbc, ObjectMapper mapper, PaymentService payments,
-                                PayoutAccountService payouts, Clock clock) {
+                                PayoutAccountService payouts, Clock clock, MeterRegistry metrics) {
         this.props = props;
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.payments = payments;
         this.payouts = payouts;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Transactional
@@ -57,6 +60,7 @@ public class StripeWebhookService {
                 clock.instant(), Duration.ofSeconds(props.webhookToleranceSeconds()));
         if (signature != StripeSignature.Result.VALID) {
             log.warn("Rejected a Stripe webhook: {}", signature);
+            count("invalid_signature", "unknown");
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SIGNATURE", "Invalid webhook signature");
         }
         JsonNode event = parse(payload);
@@ -70,9 +74,18 @@ public class StripeWebhookService {
                 .param("id", eventId).param("type", type).param("payload", payload).update();
         if (inserted == 0) {
             log.info("Stripe event {} ({}) already received: ignored", eventId, type);
+            count("duplicate", type);
             return;
         }
-        dispatch(type, event.path("data").path("object"));
+        try {
+            dispatch(type, event.path("data").path("object"));
+        } catch (RuntimeException e) {
+            // Tout est annulé (y compris la ligne stripe_events) : Stripe réessaiera. L'alerte « échec de webhook » part d'ici.
+            log.error("ALERT Stripe webhook {} ({}) failed and will be retried by Stripe: {}", eventId, type, e.getMessage());
+            count("failed", type);
+            throw e;
+        }
+        count("processed", type);
         jdbc.sql("UPDATE stripe_events SET processed_at = :at WHERE stripe_event_id = :id")
                 .param("at", Timestamp.from(clock.instant())).param("id", eventId).update();
     }
@@ -87,6 +100,10 @@ public class StripeWebhookService {
                     object.path("details_submitted").asBoolean(), object.path("requirements").hasNonNull("disabled_reason"));
             default -> log.debug("Stripe event type {} ignored", type);
         }
+    }
+
+    private void count(String outcome, String type) {
+        metrics.counter("yougc.stripe.webhooks", "outcome", outcome, "type", type).increment();
     }
 
     private JsonNode parse(String payload) {

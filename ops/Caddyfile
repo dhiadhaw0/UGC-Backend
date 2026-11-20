@@ -1,0 +1,15 @@
+# Reverse proxy de production : TLS automatique (Let's Encrypt) pour {$DOMAIN}.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Les métriques et l'actuator ne sont jamais exposés sur Internet (le backend les protège aussi : rôle ADMIN).
+	@internal path /actuator/*
+	respond @internal 404
+
+	# Chat temps réel (WebSocket) et API : Caddy transmet X-Forwarded-For / -Proto ; le backend ne fait confiance
+	# qu'aux proxys listés dans TRUSTED_PROXIES.
+	reverse_proxy backend:8080 {
+		health_uri /api/v1/health
+		health_interval 15s
+	}
+}

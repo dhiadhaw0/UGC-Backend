@@ -1,0 +1,118 @@
+# Déploiement de production sur un hôte unique : reverse proxy TLS (Caddy) -> backend -> PostgreSQL + Redis.
+#   cp .env.example .env   # puis renseigner TOUTES les valeurs (aucune valeur par défaut ici : un oubli fait échouer le démarrage)
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Stockage des fichiers : un bucket S3 géré (S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY) ; MinIO n'est pas déployé ici.
+# Service IA (optionnel) : ajouter --profile ai et définir AI_SERVICE_URL=http://ai-service:8000 et AI_SERVICE_TOKEN.
+name: yougc
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?définir DOMAIN (nom public de l'API)}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [edge, internal]
+
+  backend:
+    build: .
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?}
+      DB_USER: ${POSTGRES_USER:?}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:?}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      S3_BUCKET: ${S3_BUCKET:?}
+      S3_REGION: ${S3_REGION:?}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?}
+      APP_BASE_URL: ${APP_BASE_URL:?}
+      MAIL_HOST: ${MAIL_HOST:?}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      # Le proxy est la seule source fiable de X-Forwarded-For : réseau Docker interne.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172\.(1[6-9]|2\d|3[01])\.\d+\.\d+}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [edge, internal]   # edge : sortie vers Stripe, S3, SMTP
+    stop_grace_period: 40s
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    networks: [internal]
+
+  ai-service:
+    profiles: ["ai"]
+    build: ./ai-service
+    restart: unless-stopped
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}   # sans jeton, le service IA répond 503
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_DIR: ${MODEL_DIR:-}
+    networks: [internal]
+
+# internal : réseau SANS accès extérieur (PostgreSQL, Redis, service IA ne publient aucun port et ne sortent pas) ;
+# edge : réseau avec accès extérieur (le proxy reçoit le trafic, le backend appelle Stripe, S3 et le SMTP).
+networks:
+  edge: {}
+  internal:
+    internal: true
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:

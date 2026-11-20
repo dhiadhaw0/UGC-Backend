@@ -4,6 +4,7 @@ import com.yougc.service.BookingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,7 @@ public class BookingProgressJob {
         this.bookings = bookings;
     }
 
+    @SchedulerLock(name = "bookingProgress", lockAtMostFor = "PT5M", lockAtLeastFor = "PT30S")
     @Scheduled(fixedDelayString = "${yougc.scheduling.booking-progress-ms:600000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void run() {
         int started = bookings.startDueBookings();

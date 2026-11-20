@@ -2,6 +2,8 @@ package com.yougc.support;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,8 +100,17 @@ public abstract class AbstractIntegrationTest {
         StripeStubs.install(WIREMOCK);
     }
 
+    @Autowired
+    private CircuitBreakerRegistry allCircuitBreakers;
+
     @AfterEach
     void resetClock() {
         clock.reset();
+    }
+
+    /** Un test qui provoque des pannes (Stripe, IA) ne doit pas laisser un disjoncteur ouvert au test suivant. */
+    @AfterEach
+    void resetCircuitBreakers() {
+        allCircuitBreakers.getAllCircuitBreakers().forEach(CircuitBreaker::reset);
     }
 }

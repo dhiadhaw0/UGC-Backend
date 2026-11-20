@@ -4,6 +4,7 @@ import com.yougc.service.DeliveryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,7 @@ public class DeliveryJobs {
         this.deliveries = deliveries;
     }
 
+    @SchedulerLock(name = "deliveryAutoApprove", lockAtMostFor = "PT10M", lockAtLeastFor = "PT5M")
     @Scheduled(fixedDelayString = "${yougc.scheduling.auto-approve-ms:3600000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void autoApprove() {
         int n = deliveries.autoApproveDue();
@@ -28,6 +30,7 @@ public class DeliveryJobs {
         }
     }
 
+    @SchedulerLock(name = "deliveryReminders", lockAtMostFor = "PT10M", lockAtLeastFor = "PT5M")
     @Scheduled(fixedDelayString = "${yougc.scheduling.deadline-reminder-ms:1800000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void remind() {
         int n = deliveries.sendDeadlineReminders();

@@ -225,13 +225,18 @@ public class UgcDeliveryService {
     public List<UgcDeliverableView> list(Actor actor, UUID campaignCreatorId) {
         UgcCampaignService.Participation p = campaigns.participation(actor, campaignCreatorId, false);
         boolean showRaw = !actor.isBrand() || p.creator().getStatus() == CreatorCampaignStatus.PAID;
+        int max = maxRevisions(); // lu une seule fois : pas une requête par fichier
         return deliverables.findByCampaignCreatorIdOrderByUploadedAtAsc(campaignCreatorId).stream()
-                .filter(d -> showRaw || d.getType() != DeliverableType.RAW).map(this::view).toList();
+                .filter(d -> showRaw || d.getType() != DeliverableType.RAW).map(d -> view(d, max)).toList();
     }
 
     private UgcDeliverableView view(UgcDeliverable d) {
+        return view(d, maxRevisions());
+    }
+
+    private UgcDeliverableView view(UgcDeliverable d, int maxRevisions) {
         return new UgcDeliverableView(d.getId(), d.getCampaignCreatorId(), d.getType(), d.getFileUrl(), d.getMediaType(),
-                d.getSizeBytes(), d.getStatus(), d.getRevisionCount(), maxRevisions(), d.getReviewComment(), d.getUploadedAt(),
+                d.getSizeBytes(), d.getStatus(), d.getRevisionCount(), maxRevisions, d.getReviewComment(), d.getUploadedAt(),
                 d.getReviewedAt());
     }
 

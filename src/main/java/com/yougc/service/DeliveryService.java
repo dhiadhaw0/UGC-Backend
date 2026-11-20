@@ -237,20 +237,29 @@ public class DeliveryService {
     public List<DeliveryView> list(Actor actor, UUID bookingId) {
         bookings.requireAccess(actor, bookingId);
         UUID viewerCreator = actor.isCreator() ? creatorProfiles.creatorIdOf(actor.userId()) : null;
-        return deliveries.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
-                .filter(d -> viewerCreator == null || d.getCreatorId().equals(viewerCreator))
-                .map(d -> view(d, actor)).toList();
+        List<Delivery> mine = deliveries.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
+                .filter(d -> viewerCreator == null || d.getCreatorId().equals(viewerCreator)).toList();
+        // Fichiers de toutes les livraisons en une requête, plafond de révisions lu une seule fois (pas de N+1).
+        Map<UUID, List<DeliveryFile>> filesByDelivery = mine.isEmpty() ? Map.of()
+                : files.findByDeliveryIdInOrderByUploadedAtAsc(mine.stream().map(Delivery::getId).toList()).stream()
+                .collect(Collectors.groupingBy(DeliveryFile::getDeliveryId));
+        int max = maxRevisions();
+        return mine.stream().map(d -> view(d, actor, filesByDelivery.getOrDefault(d.getId(), List.of()), max)).toList();
     }
 
     /** RAW : visibles par le créateur et l'admin ; par la marque seulement une fois le paiement du créateur libéré. */
     private DeliveryView view(Delivery d, Actor actor) {
+        return view(d, actor, files.findByDeliveryIdInOrderByUploadedAtAsc(List.of(d.getId())), maxRevisions());
+    }
+
+    private DeliveryView view(Delivery d, Actor actor, List<DeliveryFile> deliveryFiles, int maxRevisions) {
         boolean showRaw = !actor.isBrand() || splits.isReleased(d.getBookingId(), d.getCreatorId());
-        List<DeliveryFileView> fileViews = files.findByDeliveryIdInOrderByUploadedAtAsc(List.of(d.getId())).stream()
+        List<DeliveryFileView> fileViews = deliveryFiles.stream()
                 .filter(f -> showRaw || f.getFileType() != DeliverableType.RAW)
                 .map(f -> new DeliveryFileView(f.getId(), f.getFileUrl(), f.getFileType(), f.getMediaType(), f.getSizeBytes(), f.getUploadedAt()))
                 .toList();
         return new DeliveryView(d.getId(), d.getBookingId(), d.getCreatorId(), d.getStatus(), d.getSubmittedAt(),
-                d.getReviewedAt(), d.getReviewComment(), d.getRevisionCount(), maxRevisions(), fileViews);
+                d.getReviewedAt(), d.getReviewComment(), d.getRevisionCount(), maxRevisions, fileViews);
     }
 
     // ------------------------------------------------------------------ tâches planifiées

@@ -17,7 +17,10 @@ public record StripeProperties(
         @DefaultValue("10000") int readTimeoutMs,
         @DefaultValue("2") int maxRetries,
         @DefaultValue("200") long retryBackoffMs,
-        @DefaultValue("300") long webhookToleranceSeconds) {
+        @DefaultValue("300") long webhookToleranceSeconds,
+        @DefaultValue("20") int circuitWindow,
+        @DefaultValue("10") int circuitMinCalls,
+        @DefaultValue("30") int circuitOpenSeconds) {
 
     public boolean configured() {
         return secretKey != null && !secretKey.isBlank();

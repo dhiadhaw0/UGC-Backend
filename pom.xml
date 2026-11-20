@@ -22,6 +22,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <mapstruct.version>1.6.3</mapstruct.version>
         <resilience4j.version>2.2.0</resilience4j.version>
+        <shedlock.version>5.16.0</shedlock.version>
         <openpdf.version>2.0.3</openpdf.version>
         <springdoc.version>2.8.9</springdoc.version>
         <archunit.version>1.4.0</archunit.version>
@@ -112,6 +113,12 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 
+        <!-- Métriques Micrometer exposées au format Prometheus (/actuator/prometheus, réservé aux admins) -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
         <!-- Clients externes : circuit breaker et nouvelles tentatives (service IA) -->
         <dependency>
             <groupId>io.github.resilience4j</groupId>
@@ -122,6 +129,18 @@
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-retry</artifactId>
             <version>${resilience4j.version}</version>
+        </dependency>
+
+        <!-- Verrou distribué des tâches planifiées : une seule instance exécute chaque tâche -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
 
         <!-- Rapports PDF (analytics) -->

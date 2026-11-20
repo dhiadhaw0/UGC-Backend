@@ -10,7 +10,7 @@ spring:
     redis:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      password: ${REDIS_PASSWORD}      # obligatoire (variable vide autorisée si Redis n'a pas de mot de passe)
       ssl:
         enabled: ${REDIS_SSL:false}
 
@@ -28,7 +28,13 @@ yougc:
     secret-key: ${S3_SECRET_KEY}
 
 server:
-  forward-headers-strategy: framework
+  # Derrière un reverse proxy : X-Forwarded-For n'est pris en compte QUE s'il vient d'un proxy de confiance (sinon un
+  # client pourrait usurper son adresse IP et contourner la limitation de débit). TRUSTED_PROXIES = regex des IP du proxy.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXIES}
+  shutdown: graceful
 
 springdoc:
   swagger-ui:

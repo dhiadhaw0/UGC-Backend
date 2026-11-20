@@ -56,6 +56,7 @@ class OpenApiIT extends AbstractApiTest {
             "POST /api/v1/ugc/campaign-creators/{id}/shipping/received",
             "POST /api/v1/ugc/campaign-creators/{id}/insights", "GET /api/v1/ugc/campaigns/{id}/insights",
             "GET /api/v1/ugc/campaigns/{id}/report",
+            "GET /api/v1/me/export", "POST /api/v1/me/erasure",
             "GET /api/v1/health");
 
     @Test
@@ -78,6 +79,31 @@ class OpenApiIT extends AbstractApiTest {
                 .isEqualTo("bearer");
         JsonNode login = docs.get("paths").get("/api/v1/auth/login").get("post");
         assertThat(login.has("security") && login.get("security").size() > 0).isFalse();
+    }
+
+    /**
+     * {@code docs/openapi.json} est le schéma publié (client Dart, collection Postman). Il se régénère avec
+     * {@code ./mvnw verify -Dit.test=OpenApiIT -Dyougc.export-docs=true} ; sans cette option, le test échoue si une route
+     * ajoutée ou retirée n'y figure pas (le schéma publié ne doit jamais dériver du code).
+     */
+    @Test
+    void thePublishedSchemaMatchesTheRoutesOfTheApplication() throws Exception {
+        String live = getJson("/v3/api-docs", null).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.nio.file.Path file = java.nio.file.Path.of("docs/openapi.json");
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        if (Boolean.getBoolean("yougc.export-docs")) {
+            java.nio.file.Files.writeString(file, json.writerWithDefaultPrettyPrinter().writeValueAsString(json.readTree(live)) + "\n");
+        }
+        assertThat(file).as("docs/openapi.json (à générer avec -Dyougc.export-docs=true)").exists();
+        assertThat(operations(json.readTree(java.nio.file.Files.readString(file))))
+                .as("routes de docs/openapi.json vs routes de l'application").isEqualTo(operations(json.readTree(live)));
+    }
+
+    private static java.util.SortedSet<String> operations(JsonNode docs) {
+        java.util.SortedSet<String> out = new java.util.TreeSet<>();
+        docs.get("paths").properties().forEach(path -> path.getValue().properties()
+                .forEach(method -> out.add(method.getKey().toUpperCase() + " " + path.getKey())));
+        return out;
     }
 
     @Test

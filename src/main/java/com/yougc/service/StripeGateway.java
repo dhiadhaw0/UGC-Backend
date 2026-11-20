@@ -3,6 +3,11 @@ package com.yougc.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yougc.config.StripeProperties;
 import com.yougc.exception.ApiException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -13,13 +18,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Adaptateur Stripe (REST, sans SDK) : chaque écriture porte une {@code Idempotency-Key} (rejouer un appel ne
@@ -50,9 +56,20 @@ public class StripeGateway {
 
     private final StripeProperties props;
     private final RestClient client;
+    private final CircuitBreaker breaker;
+    private final MeterRegistry metrics;
 
-    public StripeGateway(StripeProperties props) {
+    public StripeGateway(StripeProperties props, CircuitBreakerRegistry breakers, MeterRegistry metrics) {
         this.props = props;
+        this.metrics = metrics;
+        // Seules les pannes (réseau, 5xx, 429) ouvrent le circuit : un refus 4xx de Stripe prouve qu'il répond.
+        this.breaker = breakers.circuitBreaker("stripe", CircuitBreakerConfig.custom()
+                .slidingWindowSize(props.circuitWindow())
+                .minimumNumberOfCalls(props.circuitMinCalls())
+                .failureRateThreshold(50)
+                .waitDurationInOpenState(Duration.ofSeconds(props.circuitOpenSeconds()))
+                .permittedNumberOfCallsInHalfOpenState(3)
+                .build());
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofMillis(props.connectTimeoutMs()));
         factory.setReadTimeout(Duration.ofMillis(props.readTimeoutMs()));
@@ -163,30 +180,67 @@ public class StripeGateway {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENTS_NOT_CONFIGURED",
                     "The payment provider is not configured");
         }
-        int attempts = 1 + (retryable ? Math.max(0, props.maxRetries()) : 0);
-        RuntimeException last = null;
-        for (int attempt = 1; attempt <= attempts; attempt++) {
-            try {
-                JsonNode body = call.get();
-                if (body == null) {
-                    throw new ApiException(HttpStatus.BAD_GATEWAY, "PAYMENT_PROVIDER_ERROR", "Empty response from the payment provider");
+        String operation = operationOf(path);
+        // Circuit ouvert : on échoue tout de suite (pas de transaction bloquée pendant des timeouts) ; le client réessaiera.
+        if (!breaker.tryAcquirePermission()) {
+            record(operation, "circuit_open", 0);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_PROVIDER_UNAVAILABLE",
+                    "The payment provider is temporarily unavailable, please retry shortly");
+        }
+        long started = System.nanoTime();
+        boolean recorded = false;
+        try {
+            int attempts = 1 + (retryable ? Math.max(0, props.maxRetries()) : 0);
+            RuntimeException last = null;
+            for (int attempt = 1; attempt <= attempts; attempt++) {
+                try {
+                    JsonNode body = call.get();
+                    if (body == null) {
+                        throw new ApiException(HttpStatus.BAD_GATEWAY, "PAYMENT_PROVIDER_ERROR", "Empty response from the payment provider");
+                    }
+                    breaker.onSuccess(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+                    recorded = true;
+                    record(operation, "success", started);
+                    return body;
+                } catch (HttpStatusCodeException e) {
+                    if (!isTransient(e.getStatusCode())) {
+                        breaker.onSuccess(System.nanoTime() - started, TimeUnit.NANOSECONDS); // Stripe répond : le service est up
+                        recorded = true;
+                        record(operation, "rejected", started);
+                        throw rejected(e, path); // 4xx : demande invalide ou refusée, inutile de rejouer
+                    }
+                    last = e;
+                } catch (RestClientException e) {
+                    last = e; // réseau, timeout, connexion coupée, réponse illisible : une panne, comme un 5xx
                 }
-                return body;
-            } catch (HttpStatusCodeException e) {
-                if (!isTransient(e.getStatusCode())) {
-                    throw rejected(e, path); // 4xx : demande invalide ou refusée, inutile de rejouer
+                log.warn("Stripe call {} failed (attempt {}/{}): {}", path, attempt, attempts, last.getMessage());
+                if (attempt < attempts) {
+                    sleep(props.retryBackoffMs() * attempt);
                 }
-                last = e;
-            } catch (ResourceAccessException e) {
-                last = e; // réseau / timeout
             }
-            log.warn("Stripe call {} failed (attempt {}/{}): {}", path, attempt, attempts, last.getMessage());
-            if (attempt < attempts) {
-                sleep(props.retryBackoffMs() * attempt);
+            breaker.onError(System.nanoTime() - started, TimeUnit.NANOSECONDS, last);
+            recorded = true;
+            record(operation, "unavailable", started);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "PAYMENT_PROVIDER_UNAVAILABLE",
+                    "The payment provider is temporarily unavailable, please retry");
+        } finally {
+            if (!recorded) {
+                breaker.releasePermission(); // sortie inattendue (réponse vide...) : la permission demandée est rendue
             }
         }
-        throw new ApiException(HttpStatus.BAD_GATEWAY, "PAYMENT_PROVIDER_UNAVAILABLE",
-                "The payment provider is temporarily unavailable, please retry");
+    }
+
+    private void record(String operation, String outcome, long startedNanos) {
+        Timer.builder("yougc.stripe.calls").tag("operation", operation).tag("outcome", outcome)
+                .description("Appels à Stripe, par opération et issue").register(metrics)
+                .record(startedNanos == 0 ? 0 : System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
+    }
+
+    /** Opération sans identifiants (faible cardinalité) : {@code /v1/payment_intents/pi_1/cancel} → {@code payment_intents.cancel}. */
+    static String operationOf(String path) {
+        String[] seg = path.split("\\?")[0].split("/");
+        String resource = seg.length > 2 ? seg[2] : "unknown";
+        return seg.length >= 5 ? resource + "." + seg[4] : resource;
     }
 
     private static boolean isTransient(HttpStatusCode status) {

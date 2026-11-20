@@ -449,6 +449,12 @@ public class UgcCampaignService {
                 .map(c -> creatorProfiles.userIdOfCreator(c.getCreatorId())).distinct().toList();
     }
 
+    /** Plusieurs campagnes en une requête (listes), sans contrôle d'accès : l'appelant a déjà vérifié le droit de les voir. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UgcCampaign> campaignsById(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? Map.of() : campaigns.findAllById(ids).stream().collect(Collectors.toMap(UgcCampaign::getId, c -> c));
+    }
+
     /** Une campagne sans contrôle d'accès (l'appelant a déjà vérifié le droit de la voir). */
     @Transactional(readOnly = true)
     public UgcCampaign campaignById(UUID campaignId) {

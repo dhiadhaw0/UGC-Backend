@@ -7,6 +7,7 @@ import com.yougc.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
@@ -117,6 +118,11 @@ public class StorageService {
             }
             throw e;
         }
+    }
+
+    /** Supprime un objet (sans erreur s'il n'existe plus). */
+    public void delete(String key) {
+        s3.deleteObject(DeleteObjectRequest.builder().bucket(props.bucket()).key(key).build());
     }
 
     public String publicUrl(String key) {

@@ -1,0 +1,13 @@
+target
+.git
+.github
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+ai-service
+docs
+contracts
+ops
+*.md

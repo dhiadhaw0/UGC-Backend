@@ -5,6 +5,7 @@ import com.yougc.service.UgcDeliveryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -26,11 +27,13 @@ public class UgcJobs {
         this.deliveries = deliveries;
     }
 
+    @SchedulerLock(name = "ugcOffers", lockAtMostFor = "PT2M", lockAtLeastFor = "PT20S")
     @Scheduled(fixedDelayString = "${yougc.scheduling.ugc-offers-ms:60000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void dispatchOffers() {
         offers.dispatchQueued();
     }
 
+    @SchedulerLock(name = "ugcOfferExpiry", lockAtMostFor = "PT10M", lockAtLeastFor = "PT2M")
     @Scheduled(fixedDelayString = "${yougc.scheduling.ugc-offer-expiry-ms:600000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void expireOffers() {
         int n = offers.expireOffers();
@@ -39,6 +42,7 @@ public class UgcJobs {
         }
     }
 
+    @SchedulerLock(name = "ugcAutoApprove", lockAtMostFor = "PT10M", lockAtLeastFor = "PT5M")
     @Scheduled(fixedDelayString = "${yougc.scheduling.ugc-auto-approve-ms:3600000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void autoApprove() {
         int n = deliveries.autoApproveDue();
@@ -47,6 +51,7 @@ public class UgcJobs {
         }
     }
 
+    @SchedulerLock(name = "ugcReminders", lockAtMostFor = "PT10M", lockAtLeastFor = "PT5M")
     @Scheduled(fixedDelayString = "${yougc.scheduling.ugc-reminder-ms:1800000}", initialDelayString = "${yougc.scheduling.initial-delay-ms:30000}")
     public void remind() {
         int n = deliveries.sendDeadlineReminders();

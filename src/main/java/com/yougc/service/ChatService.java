@@ -27,7 +27,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -59,13 +58,13 @@ public class ChatService {
     private final BookingMemberRepository bookingMembers;
     private final BrandRepository brands;
     private final CreatorRepository creators;
-    private final SimpMessagingTemplate broker;
+    private final ChatRelay relay;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public ChatService(ConversationRepository conversations, ConversationParticipantRepository participants,
                        MessageRepository messages, BookingRepository bookings, BookingMemberRepository bookingMembers,
-                       BrandRepository brands, CreatorRepository creators, SimpMessagingTemplate broker,
+                       BrandRepository brands, CreatorRepository creators, ChatRelay relay,
                        ApplicationEventPublisher events, Clock clock) {
         this.conversations = conversations;
         this.participants = participants;
@@ -74,7 +73,7 @@ public class ChatService {
         this.bookingMembers = bookingMembers;
         this.brands = brands;
         this.creators = creators;
-        this.broker = broker;
+        this.relay = relay;
         this.events = events;
         this.clock = clock;
     }
@@ -202,7 +201,7 @@ public class ChatService {
     }
 
     private void broadcastAfterCommit(UUID conversationId, ChatEventView event) {
-        Runnable send = () -> broker.convertAndSend(TOPIC_PREFIX + conversationId, event);
+        Runnable send = () -> relay.broadcast(TOPIC_PREFIX + conversationId, event);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
