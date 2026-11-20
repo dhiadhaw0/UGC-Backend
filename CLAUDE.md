@@ -60,7 +60,11 @@ financières et de booking (`VersionedEntity`), `deleted_at` (pas de suppression
 
 Toute nouvelle route doit apparaître dans `docs/openapi.json` (`OpenApiIT` échoue sinon), toute nouvelle variable
 d'environnement dans `.env.example` (`ConfigurationAuditTest`), toute clé étrangère doit avoir un index (`IndexAuditIT`),
-tout `@Scheduled` un `@SchedulerLock` (`SchedulerLockTest`). Exploitation : `docs/RUNBOOK.md`, alertes : `ops/`.
+tout `@Scheduled` un `@SchedulerLock` (`SchedulerLockTest`). Tout fichier envoyé par un utilisateur est enregistré par
+`FileService.register` (analyse antivirus) et n'est servi que `CLEAN` (URL pré-signée) ; toute validation qui libère de l'argent passe
+par `FileService.requireClean`. Les appels sortants (Stripe, IA, FCM, réseaux sociaux) sont testés contre WireMock et re-vérifient
+leurs réponses ; la migration suivante est `V18` (V13 à V17 : fichiers, modération et chat de campagne, litiges de campagne, journal IA,
+connexions sociales). Exploitation : `docs/RUNBOOK.md`, alertes : `ops/`.
 
 - Swagger UI : <http://localhost:8080/swagger-ui.html> · OpenAPI : `/v3/api-docs` · Health : `/api/v1/health`
 - MinIO console : <http://localhost:9001> · MailHog : <http://localhost:8025>

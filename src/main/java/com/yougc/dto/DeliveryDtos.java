@@ -28,8 +28,9 @@ public final class DeliveryDtos {
     public record RevisionRequest(@NotBlank @Size(max = 2000) String comment) {
     }
 
+    /** {@code fileUrl} : URL de téléchargement pré-signée (quelques minutes), présente seulement si {@code scanStatus} = CLEAN. */
     public record DeliveryFileView(UUID id, String fileUrl, DeliverableType fileType, MediaType mediaType,
-                                   long sizeBytes, Instant uploadedAt) {
+                                   long sizeBytes, Instant uploadedAt, com.yougc.enums.FileScanStatus scanStatus) {
     }
 
     public record DeliveryView(UUID id, UUID bookingId, UUID creatorId, DeliveryStatus status, Instant submittedAt,

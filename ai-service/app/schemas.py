@@ -75,6 +75,23 @@ class ViewsResponse(ApiModel):
     model_version: str
 
 
+class ViewsBatchRequest(ApiModel):
+    context: ScoreContext
+    creators: List[CreatorFeatures] = Field(max_length=500)
+
+
+class ViewsEstimate(ApiModel):
+    id: str
+    views: int
+    low: int
+    high: int
+
+
+class ViewsBatchResponse(ApiModel):
+    views: List[ViewsEstimate]
+    model_version: str
+
+
 # ---------------------------------------------------------------- optimisation
 
 class Candidate(ApiModel):

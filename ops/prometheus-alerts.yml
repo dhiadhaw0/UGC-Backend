@@ -89,6 +89,59 @@ groups:
         annotations:
           summary: "Des requêtes attendent une connexion PostgreSQL depuis 5 minutes"
 
+  - name: yougc-files
+    rules:
+      - alert: AntivirusUnavailable
+        # clamd injoignable : les fichiers restent PENDING, donc ni téléchargeables ni validables (donc pas de paiement).
+        expr: sum(increase(yougc_files_scan_total{result="unavailable"}[10m])) > 0
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Antivirus injoignable : les livrables ne peuvent plus être validés"
+          runbook: "docs/RUNBOOK.md#antivirus"
+
+      - alert: FileScanFailed
+        # Un fichier n'a pas pu être analysé après plusieurs tentatives (statut ERROR) : intervention nécessaire.
+        expr: sum(increase(yougc_files_scan_total{result="error"}[1h])) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "Fichier non analysable (statut ERROR)"
+          runbook: "docs/RUNBOOK.md#antivirus"
+
+      - alert: InfectedFilesDetected
+        expr: sum(increase(yougc_files_scan_total{result="infected"}[1h])) > 3
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "Plusieurs fichiers infectés détectés en une heure (compte compromis ?)"
+
+  - name: yougc-integrations
+    rules:
+      - alert: FcmUnavailable
+        # Les push ne partent plus (les notifications in-app et e-mail continuent).
+        expr: sum(increase(yougc_fcm_sent_total{outcome=~"unavailable|circuit_open"}[10m])) > 5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "FCM injoignable : les push ne sont plus envoyés"
+          runbook: "docs/RUNBOOK.md#push-fcm"
+
+      - alert: InsightSyncFailing
+        expr: sum by (platform) (increase(yougc_insights_sync_total{outcome=~"unavailable|error"}[6h])) > 0
+        for: 12h
+        labels: {severity: warning}
+        annotations:
+          summary: "Le relevé des statistiques {{ $labels.platform }} échoue depuis 12 h"
+          runbook: "docs/RUNBOOK.md#relevé-automatique-des-statistiques"
+
+      - alert: SocialTokensExpiring
+        expr: sum(increase(yougc_insights_sync_total{outcome="token_expired"}[24h])) > 10
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "Beaucoup de jetons de réseaux refusés en 24 h (application révoquée ou clé de l'application changée ?)"
+
   - name: yougc-ai
     rules:
       - alert: AiFallbackRateHigh

@@ -15,6 +15,8 @@ public interface PortfolioItemRepository extends JpaRepository<CreatorPortfolioI
 
     Optional<CreatorPortfolioItem> findByIdAndCreatorId(UUID id, UUID creatorId);
 
+    Optional<CreatorPortfolioItem> findByStorageKey(String storageKey);
+
     boolean existsByCreatorIdAndStorageKey(UUID creatorId, String storageKey);
 
     long countByCreatorId(UUID creatorId);

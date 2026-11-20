@@ -13,7 +13,8 @@ import java.util.UUID;
 @SQLRestriction("deleted_at is null")
 public class Conversation extends BaseEntity {
 
-    @Column(name = "booking_id", nullable = false, updatable = false)
+    /** null pour la conversation d'une campagne UGC (exactement un des deux parents, contrainte en base). */
+    @Column(name = "booking_id", updatable = false)
     private UUID bookingId;
 
     @Column(name = "ugc_campaign_id", updatable = false)
@@ -25,6 +26,12 @@ public class Conversation extends BaseEntity {
 
     public Conversation(UUID bookingId) {
         this.bookingId = bookingId;
+    }
+
+    public static Conversation forCampaign(UUID ugcCampaignId) {
+        Conversation c = new Conversation();
+        c.ugcCampaignId = ugcCampaignId;
+        return c;
     }
 
     public UUID getBookingId() {

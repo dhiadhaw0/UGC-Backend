@@ -9,6 +9,10 @@ import com.yougc.dto.AiDtos.BriefResponse;
 import com.yougc.dto.AiDtos.CreatorScore;
 import com.yougc.dto.AiDtos.ScoreRequest;
 import com.yougc.dto.AiDtos.ScoreResponse;
+import com.yougc.dto.AiDtos.OptimizeRequest;
+import com.yougc.dto.AiDtos.OptimizeResponse;
+import com.yougc.dto.AiDtos.ViewsBatchRequest;
+import com.yougc.dto.AiDtos.ViewsBatchResponse;
 import com.yougc.dto.AiDtos.ViewsRequest;
 import com.yougc.dto.AiDtos.ViewsResponse;
 import com.yougc.util.BrandFitFormula;
@@ -90,6 +94,33 @@ class AiContractTest {
         assertThat(p.low()).isEqualTo(expected.low());
         assertThat(p.high()).isEqualTo(expected.high());
         assertThat(tree(MAPPER.writeValueAsString(request))).isEqualTo(tree(fixture("views-request.json")));
+    }
+
+    @Test
+    void theViewsBatchContractRoundTripsAndMatchesTheLocalFormula() throws Exception {
+        ViewsBatchRequest request = MAPPER.readValue(fixture("views-batch-request.json"), ViewsBatchRequest.class);
+        ViewsBatchResponse expected = MAPPER.readValue(fixture("views-batch-response.json"), ViewsBatchResponse.class);
+        assertThat(tree(MAPPER.writeValueAsString(request))).isEqualTo(tree(fixture("views-batch-request.json")));
+        assertThat(tree(MAPPER.writeValueAsString(expected))).isEqualTo(tree(fixture("views-batch-response.json")));
+        for (int i = 0; i < request.creators().size(); i++) {
+            var creator = request.creators().get(i);
+            ViewsPredictor.Prediction local = ViewsPredictor.predict(request.context().category(), creator.categories(),
+                    creator.reliabilityScore(), creator.avgViews());
+            assertThat(expected.views().get(i).id()).isEqualTo(creator.id());
+            assertThat(local.views()).isEqualTo(expected.views().get(i).views());
+            assertThat(local.low()).isEqualTo(expected.views().get(i).low());
+            assertThat(local.high()).isEqualTo(expected.views().get(i).high());
+        }
+    }
+
+    @Test
+    void theOptimizeContractRoundTrips() throws Exception {
+        OptimizeRequest request = MAPPER.readValue(fixture("optimize-request.json"), OptimizeRequest.class);
+        OptimizeResponse response = MAPPER.readValue(fixture("optimize-response.json"), OptimizeResponse.class);
+        assertThat(tree(MAPPER.writeValueAsString(request))).isEqualTo(tree(fixture("optimize-request.json")));
+        assertThat(tree(MAPPER.writeValueAsString(response))).isEqualTo(tree(fixture("optimize-response.json")));
+        assertThat(response.selected()).containsExactlyInAnyOrder("a", "b", "c");
+        assertThat(response.status()).isEqualTo("OPTIMAL");
     }
 
     @Test

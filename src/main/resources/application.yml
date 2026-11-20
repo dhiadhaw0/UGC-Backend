@@ -85,6 +85,13 @@ yougc:
   ai:
     base-url: ${AI_SERVICE_URL:}       # ex. http://localhost:8000 ; vide = service IA inactif
     token: ${AI_SERVICE_TOKEN:}         # jeton partagé avec le service IA (jamais dans le dépôt)
+  insights:
+    enabled: ${INSIGHTS_SYNC_ENABLED:false}   # true : relevé automatique des statistiques des publications (YouTube, TikTok, Instagram)
+    youtube-data-key: ${YOUTUBE_DATA_KEY:}    # clé de la plateforme (statistiques publiques YouTube) ; vide = YouTube non collecté
+  fcm:
+    enabled: ${FCM_ENABLED:false}                          # true : push réels (sinon seulement journalisés)
+    project-id: ${FCM_PROJECT_ID:}
+    service-account-base64: ${FCM_SERVICE_ACCOUNT_BASE64:}  # Base64 du fichier JSON du compte de service Firebase
   storage:
     endpoint: ${S3_ENDPOINT:}
     region: ${S3_REGION:eu-west-3}

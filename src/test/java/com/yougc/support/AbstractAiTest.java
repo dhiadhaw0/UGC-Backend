@@ -73,6 +73,42 @@ public abstract class AbstractAiTest extends AbstractUgcTest {
         WIREMOCK.stubFor(post(urlPathEqualTo("/v1/score")).atPriority(1).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
     }
 
+    protected void stubViewsOk() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/v1/predict/views/batch")).atPriority(1)
+                .willReturn(aResponse().withTransformers(AiViewsTransformer.NAME)));
+    }
+
+    protected void stubViewsBody(String json) {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/v1/predict/views/batch")).atPriority(1)
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody(json)));
+    }
+
+    protected void stubViewsStatus(int status) {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/v1/predict/views/batch")).atPriority(1).willReturn(aResponse().withStatus(status).withBody("{}")));
+    }
+
+    protected void stubOptimizeOk() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/v1/shortlist/optimize")).atPriority(1)
+                .willReturn(aResponse().withTransformers(AiOptimizeTransformer.NAME)));
+    }
+
+    protected void stubOptimizeBody(String json) {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/v1/shortlist/optimize")).atPriority(1)
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody(json)));
+    }
+
+    protected void stubOptimizeStatus(int status) {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/v1/shortlist/optimize")).atPriority(1).willReturn(aResponse().withStatus(status).withBody("{}")));
+    }
+
+    protected List<LoggedRequest> viewsCalls() {
+        return StripeStubs.calls(WIREMOCK, "/v1/predict/views/batch");
+    }
+
+    protected List<LoggedRequest> optimizeCalls() {
+        return StripeStubs.calls(WIREMOCK, "/v1/shortlist/optimize");
+    }
+
     protected void stubBrief(int status, String json) {
         WIREMOCK.stubFor(post(urlPathEqualTo("/v1/brief/generate")).atPriority(1)
                 .willReturn(aResponse().withStatus(status).withHeader("Content-Type", "application/json").withBody(json)));

@@ -3,9 +3,11 @@ package com.yougc.controller;
 import com.yougc.dto.ChatDtos.ConversationView;
 import com.yougc.dto.ChatDtos.MessageView;
 import com.yougc.dto.ChatDtos.SendMessageRequest;
+import com.yougc.dto.Commands.PresignRequest;
 import com.yougc.dto.PageResponse;
 import com.yougc.security.CurrentUser;
 import com.yougc.service.ChatService;
+import com.yougc.service.StorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -51,7 +53,13 @@ public class ChatController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Envoie un message TEXT ou FILE (diffusé en temps réel aux abonnés du WebSocket)")
     public MessageView send(@PathVariable UUID id, @Valid @RequestBody SendMessageRequest request) {
-        return chat.send(CurrentUser.id(), id, request.messageType(), request.content(), request.fileUrl());
+        return chat.send(CurrentUser.id(), id, request.messageType(), request.content(), request.storageKey());
+    }
+
+    @PostMapping("/{id}/uploads/presign")
+    @Operation(summary = "URL pré-signée pour téléverser une pièce jointe (puis envoyer un message FILE avec la storageKey)")
+    public StorageService.PresignedUpload presign(@PathVariable UUID id, @Valid @RequestBody PresignRequest request) {
+        return chat.presign(CurrentUser.id(), id, request);
     }
 
     @PostMapping("/{id}/read")

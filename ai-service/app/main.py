@@ -11,7 +11,7 @@ from . import optimizer, views
 from .brief import BriefGenerationError, BriefLlm, build_llm
 from .config import Settings
 from .schemas import (BriefRequest, BriefResponse, OptimizeRequest, OptimizeResponse, ScoreRequest, ScoreResponse,
-                      ViewsRequest, ViewsResponse)
+                      ViewsBatchRequest, ViewsBatchResponse, ViewsRequest, ViewsResponse)
 from .scoring import BrandFitModel, load_model
 
 log = logging.getLogger("yougc.ai")
@@ -47,6 +47,11 @@ def create_app(settings: Optional[Settings] = None, model: Optional[BrandFitMode
               dependencies=[Depends(authenticate)])
     def predict_views(request: ViewsRequest) -> ViewsResponse:
         return views.predict_views(request.context, request.creator)
+
+    @app.post("/v1/predict/views/batch", response_model=ViewsBatchResponse, response_model_by_alias=True,
+              dependencies=[Depends(authenticate)])
+    def predict_views_batch(request: ViewsBatchRequest) -> ViewsBatchResponse:
+        return views.predict_views_batch(request.context, request.creators)
 
     @app.post("/v1/shortlist/optimize", response_model=OptimizeResponse, response_model_by_alias=True,
               dependencies=[Depends(authenticate)])

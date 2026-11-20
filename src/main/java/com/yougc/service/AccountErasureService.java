@@ -94,7 +94,7 @@ public class AccountErasureService {
                     + "location = NULL, target_geo = NULL, target_age = NULL, target_gender = NULL, default_budget = NULL, "
                     + "deleted_at = :now, updated_at = :now WHERE id = :id").param("now", now).param("id", brand).update();
         }
-        eraseUser(user, now);
+        storageKeys.addAll(eraseUser(user, now));
         audit.record(user, "ACCOUNT_ERASED", "User", user, null, Map.of("brand", brand != null, "creator", creator != null));
         afterCommit(() -> {
             revocation.revoke(user); // les jetons d'accès déjà émis cessent de fonctionner tout de suite
@@ -143,6 +143,7 @@ public class AccountErasureService {
                 .param("c", creator).query(String.class).list();
         jdbc.sql("UPDATE creator_portfolio_items SET deleted_at = :now, updated_at = :now, title = NULL, description = NULL WHERE creator_id = :c AND deleted_at IS NULL")
                 .param("now", now).param("c", creator).update();
+        jdbc.sql("DELETE FROM creator_social_connections WHERE creator_id = :c").param("c", creator).update(); // jetons des réseaux
         jdbc.sql("DELETE FROM creator_availability WHERE creator_id = :c").param("c", creator).update();
         jdbc.sql("DELETE FROM creator_category_mapping WHERE creator_id = :c").param("c", creator).update();
         jdbc.sql("DELETE FROM creator_tag_mapping WHERE creator_id = :c").param("c", creator).update();
@@ -161,8 +162,13 @@ public class AccountErasureService {
         return keys;
     }
 
-    private void eraseUser(UUID user, Timestamp now) {
-        jdbc.sql("UPDATE messages SET content = NULL, file_url = NULL, updated_at = :now WHERE sender_id = :u AND message_type <> 'SYSTEM'")
+    /** @return les clés des pièces jointes de chat de l'utilisateur, à supprimer du stockage après validation */
+    private List<String> eraseUser(UUID user, Timestamp now) {
+        List<String> chatFiles = jdbc.sql("SELECT storage_key FROM files WHERE owner_id = :u AND purpose = 'CHAT' AND deleted_at IS NULL")
+                .param("u", user).query(String.class).list();
+        jdbc.sql("UPDATE files SET deleted_at = :now, updated_at = :now WHERE owner_id = :u AND purpose = 'CHAT' AND deleted_at IS NULL")
+                .param("now", now).param("u", user).update();
+        jdbc.sql("UPDATE messages SET content = NULL, file_url = NULL, storage_key = NULL, updated_at = :now WHERE sender_id = :u AND message_type <> 'SYSTEM'")
                 .param("now", now).param("u", user).update();
         jdbc.sql("UPDATE reviews SET comment = NULL, updated_at = :now WHERE reviewer_id = :u").param("now", now).param("u", user).update();
         for (String table : List.of("notifications", "notification_preferences", "device_tokens", "login_events", "refresh_tokens", "auth_tokens",
@@ -176,6 +182,7 @@ public class AccountErasureService {
                 .param("email", "deleted-" + user + "@deleted.invalid")
                 .param("hash", encoder.encode(UUID.randomUUID().toString())) // BCrypt est limité à 72 octets)
                 .param("now", now).param("u", user).update();
+        return chatFiles;
     }
 
     /** Les fichiers du portfolio sont supprimés du stockage une fois la transaction validée (jamais avant : un échec les aurait perdus). */

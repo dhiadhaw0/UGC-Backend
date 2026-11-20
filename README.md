@@ -34,6 +34,16 @@ Service IA (optionnel) : `AI_SERVICE_TOKEN=… docker compose --profile ai up -d
 | `./mvnw verify -Dit.test=OpenApiIT -Dyougc.export-docs=true` | Régénère `docs/openapi.json` (puis `python ops/openapi_to_postman.py` pour la collection Postman) |
 | `cd ai-service && python -m pytest -q` | Tests du service IA |
 
+**Fonctionnalités** : réservations multi-créateurs et campagnes UGC (3 à 120 créateurs), escrow Stripe Connect avec grand livre,
+chat de réservation et de campagne (pièces jointes analysées), litiges de réservation et de campagne (part d'un seul créateur gelée),
+retrait d'un créateur avec remboursement, modération par signalement, push FCM, relevé automatique des statistiques (YouTube, TikTok,
+Instagram), service IA (Brand Fit, brief, prévision de vues, optimisation de shortlist) avec repli sur des formules Java.
+
+Les fichiers déposés (portfolio, livraisons, contenus UGC, pièces jointes du chat) passent par un antivirus ClamAV asynchrone : table `files`,
+statuts `PENDING → CLEAN | INFECTED | ERROR` ; seul un fichier sain est téléchargeable (URL pré-signée courte) et validable.
+En local l'antivirus est désactivé par défaut (`docker compose --profile av up -d` puis `YOUGC_ANTIVIRUS_ENABLED=true`) ; en
+production il est imposé.
+
 Des tests d'audit protègent les règles transversales : `ArchitectureTest` (couches), `AccessControlAuditIT` (chaque route
 protégée refuse l'anonyme et le mauvais rôle), `IndexAuditIT` (index sur toutes les clés étrangères), `PerformanceIT`
 (pas de N+1, latences), `ConfigurationAuditTest` (secrets, variables documentées, logs sans donnée personnelle).

@@ -439,6 +439,11 @@ public class UgcCampaignService {
     // ------------------------------------------------------------------ requêtes pour les listeners
 
     @Transactional(readOnly = true)
+    public UUID userIdOfCreator(UUID creatorId) {
+        return creatorProfiles.userIdOfCreator(creatorId);
+    }
+
+    @Transactional(readOnly = true)
     public UUID brandUserIdOf(UUID campaignId) {
         return brands.userIdOfBrand(campaigns.findById(campaignId).orElseThrow(() -> new ResourceNotFoundException("campaign", campaignId)).getBrandId());
     }

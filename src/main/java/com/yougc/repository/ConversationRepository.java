@@ -13,6 +13,8 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
 
     Optional<Conversation> findByBookingId(UUID bookingId);
 
+    Optional<Conversation> findByUgcCampaignId(UUID ugcCampaignId);
+
     @Query("select c from Conversation c where c.id in "
             + "(select p.conversationId from ConversationParticipant p where p.userId = :userId) order by c.createdAt desc")
     List<Conversation> findOfParticipant(@Param("userId") UUID userId);

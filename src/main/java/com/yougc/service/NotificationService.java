@@ -93,6 +93,13 @@ public class NotificationService {
         }
     }
 
+    /** FCM a déclaré ce jeton invalide ou désinscrit : l'appareil est oublié (un jeton mort ne sera plus jamais réessayé). */
+    @org.springframework.context.event.EventListener
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW) // l'envoi se fait APRÈS la validation de la transaction d'origine
+    public void onDeviceRejected(com.yougc.event.DeviceEvents.DeviceTokenRejectedEvent event) {
+        devices.findByToken(event.token()).ifPresent(devices::delete);
+    }
+
     private boolean enabled(UUID userId, NotificationChannel channel, NotificationType type) {
         return preferences.findByUserIdAndChannelAndType(userId, channel, type.name())
                 .map(NotificationPreference::isEnabled)

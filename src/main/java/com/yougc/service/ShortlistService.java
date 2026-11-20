@@ -68,6 +68,7 @@ public class ShortlistService {
     private final CreatorTaxonomyService taxonomy;
     private final PayoutAccountService payouts;
     private final UgcScoringService scoring;
+    private final AiShortlistOptimizer optimizer;
     private final UgcCampaignService campaigns;
     private final UgcCampaignStateMachine machine;
     private final PlatformSettingsService settings;
@@ -75,6 +76,7 @@ public class ShortlistService {
     public ShortlistService(UgcCreatorProfileRepository profiles, CreatorRepository creators,
                             CampaignCreatorRepository campaignCreators, AvailabilityRepository availability,
                             CreatorTaxonomyService taxonomy, PayoutAccountService payouts, UgcScoringService scoring,
+                            AiShortlistOptimizer optimizer,
                             UgcCampaignService campaigns, UgcCampaignStateMachine machine, PlatformSettingsService settings) {
         this.profiles = profiles;
         this.creators = creators;
@@ -83,6 +85,7 @@ public class ShortlistService {
         this.taxonomy = taxonomy;
         this.payouts = payouts;
         this.scoring = scoring;
+        this.optimizer = optimizer;
         this.campaigns = campaigns;
         this.machine = machine;
         this.settings = settings;
@@ -126,11 +129,12 @@ public class ShortlistService {
                     tones.getOrDefault(c.getId(), Set.of())));
         }
         UgcScoringService.Outcome outcome = scoring.scoreAll(campaign, inputs);
+        Map<UUID, Long> aiViews = scoring.predictViews(campaign, inputs); // vide si l'IA est inactive ou en panne
         List<Candidate> ranked = new ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {
             UgcScoringService.ScoringInput in = inputs.get(i);
-            long views = ViewsPredictor.predict(campaign.getProductType(), in.categories(),
-                    in.profile().getReliabilityScore().doubleValue(), in.profile().getAvgViews()).views();
+            long views = aiViews.getOrDefault(in.creator().getId(), ViewsPredictor.predict(campaign.getProductType(), in.categories(),
+                    in.profile().getReliabilityScore().doubleValue(), in.profile().getAvgViews()).views());
             ranked.add(new Candidate(in.creator(), in.profile(), outcome.results().get(i).score(), views));
         }
         ranked.sort(Comparator.comparingDouble(Candidate::score).reversed().thenComparing(Candidate::price)
@@ -179,7 +183,7 @@ public class ShortlistService {
             if (missing <= 0) {
                 throw new ConflictException("SHORTLIST_ALREADY_COMPLETE", "The campaign already has its " + campaign.getExpectedCreators() + " creators");
             }
-            selected = pool.stream().limit(missing).toList();
+            selected = optimized(campaign, existing, pool, missing);
         } else {
             Map<UUID, Candidate> byCreator = pool.stream().collect(Collectors.toMap(c -> c.creator().getId(), Function.identity()));
             List<Violation> problems = new ArrayList<>();
@@ -224,6 +228,22 @@ public class ShortlistService {
             machine.transition(campaign, CampaignStatus.MATCHING, actor.userId(), "Shortlist confirmed");
         }
         return campaigns.views(created);
+    }
+
+    /**
+     * Équipe automatique : l'optimiseur IA (budget, nombre, reach) quand il est actif et répond de façon valide, sinon les
+     * {@code missing} meilleurs scores. Les contrôles de plage et de budget de {@link #confirm} s'appliquent dans les deux cas.
+     */
+    private List<Candidate> optimized(UgcCampaign campaign, List<CampaignCreator> existing, List<Candidate> pool, int missing) {
+        BigDecimal remainingBudget = campaign.getBudgetTotal().subtract(campaignCreators.committedAmount(campaign.getId()));
+        long committedReach = existing.stream().filter(c -> OPEN.contains(c.getStatus())).mapToLong(CampaignCreator::getEstimatedViews).sum();
+        List<AiShortlistOptimizer.Option> options = pool.stream().map(c -> new AiShortlistOptimizer.Option(c.creator().getId(), c.score(),
+                c.price(), c.profile().getTier().name(), c.estimatedViews())).toList();
+        Map<UUID, Candidate> byCreator = pool.stream().collect(Collectors.toMap(c -> c.creator().getId(), Function.identity()));
+        return optimizer.select(campaign, options, missing, remainingBudget, campaign.getTargetReach() - committedReach)
+                .map(ids -> ids.stream().map(byCreator::get).filter(java.util.Objects::nonNull).toList())
+                .filter(list -> !list.isEmpty())
+                .orElseGet(() -> pool.stream().limit(missing).toList());
     }
 
     private void requireMatchable(UgcCampaign campaign) {

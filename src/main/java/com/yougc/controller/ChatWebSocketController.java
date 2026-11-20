@@ -30,7 +30,7 @@ public class ChatWebSocketController {
     @MessageMapping("/chat.send")
     public void send(@Payload WsSendPayload payload, Principal principal) {
         chat.send(UUID.fromString(principal.getName()), payload.conversationId(), payload.messageType(),
-                payload.content(), payload.fileUrl());
+                payload.content(), payload.storageKey());
     }
 
     /** Les erreurs sont renvoyées à l'expéditeur seul, sur /user/queue/errors. */

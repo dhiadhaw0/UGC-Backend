@@ -93,6 +93,21 @@ public final class NotificationTemplates {
         TEXTS.put(NotificationType.UGC_REVISION_REQUESTED, new Text(
                 "Révision demandée", "La marque demande une révision de votre contenu. {detail}",
                 "Revision requested", "The brand requested a revision of your content. {detail}"));
+        TEXTS.put(NotificationType.FILE_REJECTED, new Text(
+                "Fichier refusé", "Un de vos fichiers a été bloqué par l'analyse antivirus et supprimé. Envoyez-en une version saine. {detail}",
+                "File rejected", "One of your files was blocked by the antivirus scan and deleted. Please upload a clean version. {detail}"));
+        TEXTS.put(NotificationType.SOCIAL_CONNECTION_EXPIRED, new Text(
+                "Reconnectez votre compte", "L'accès à votre compte {detail} a expiré : reconnectez-le pour que les statistiques de vos publications soient relevées automatiquement.",
+                "Reconnect your account", "Access to your {detail} account expired: reconnect it so your posts' statistics keep being collected automatically."));
+        TEXTS.put(NotificationType.UGC_CREATOR_REMOVED, new Text(
+                "Retiré de la campagne", "Vous avez été retiré(e) de la campagne : votre part en séquestre a été remboursée à la marque. {detail}",
+                "Removed from the campaign", "You were removed from the campaign: your share held in escrow was refunded to the brand. {detail}"));
+        TEXTS.put(NotificationType.CONTENT_REMOVED, new Text(
+                "Contenu retiré", "Un de vos contenus a été retiré par la modération. Motif : {detail}",
+                "Content removed", "One of your contents was removed by a moderator. Reason: {detail}"));
+        TEXTS.put(NotificationType.REPORT_RESOLVED, new Text(
+                "Signalement traité", "Votre signalement a été examiné par la modération. Merci de votre aide. {detail}",
+                "Report reviewed", "Your report was reviewed by a moderator. Thank you for your help. {detail}"));
     }
 
     private NotificationTemplates() {

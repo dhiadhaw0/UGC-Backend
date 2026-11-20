@@ -43,16 +43,19 @@ public class DisputeService {
     private final BookingService bookings;
     private final EscrowService escrow;
     private final AuditService audit;
+    private final CampaignDisputeService campaignDisputes;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public DisputeService(DisputeRepository disputes, DisputeStateMachine machine, BookingService bookings,
-                          EscrowService escrow, AuditService audit, ApplicationEventPublisher events, Clock clock) {
+                          EscrowService escrow, AuditService audit, CampaignDisputeService campaignDisputes,
+                          ApplicationEventPublisher events, Clock clock) {
         this.disputes = disputes;
         this.machine = machine;
         this.bookings = bookings;
         this.escrow = escrow;
         this.audit = audit;
+        this.campaignDisputes = campaignDisputes;
         this.events = events;
         this.clock = clock;
     }
@@ -95,17 +98,24 @@ public class DisputeService {
         dispute.recordResolution(request.resolution(), admin.userId(), clock.instant());
         disputes.flush();
 
-        // Le booking sort de DISPUTED d'abord (les fonds ne se libèrent pas sur un booking gelé), puis le séquestre est réglé.
-        BookingStatus target = request.decision() == DisputeDecision.BRAND ? BookingStatus.CANCELLED : BookingStatus.COMPLETED;
-        bookings.settleDisputedBooking(dispute.getBookingId(), target, admin.userId(), "Dispute resolved: " + request.decision());
-        escrow.settleDispute(disputeId, dispute.getBookingId(), request.decision(), request.brandSharePercent(), admin.userId());
+        if (dispute.getCampaignCreatorId() != null) {
+            // litige d'un créateur de campagne : seule sa part est réglée, le dispute est déjà hors des statuts ouverts
+            campaignDisputes.settle(dispute, request.decision(), request.brandSharePercent(), admin.userId());
+        } else {
+            // Le booking sort de DISPUTED d'abord (les fonds ne se libèrent pas sur un booking gelé), puis le séquestre est réglé.
+            BookingStatus target = request.decision() == DisputeDecision.BRAND ? BookingStatus.CANCELLED : BookingStatus.COMPLETED;
+            bookings.settleDisputedBooking(dispute.getBookingId(), target, admin.userId(), "Dispute resolved: " + request.decision());
+            escrow.settleDispute(disputeId, dispute.getBookingId(), request.decision(), request.brandSharePercent(), admin.userId());
+        }
 
         audit.record(admin.userId(), "DISPUTE_RESOLVED", "Dispute", disputeId, Map.of("status", before.name()),
                 request.brandSharePercent() == null
                         ? Map.of("status", dispute.getStatus().name(), "decision", request.decision().name())
                         : Map.of("status", dispute.getStatus().name(), "decision", request.decision().name(),
                         "brandSharePercent", request.brandSharePercent().toPlainString()));
-        events.publishEvent(new DisputeResolvedEvent(disputeId, dispute.getBookingId(), request.decision()));
+        if (dispute.getBookingId() != null) {
+            events.publishEvent(new DisputeResolvedEvent(disputeId, dispute.getBookingId(), request.decision()));
+        }
         return view(dispute);
     }
 
@@ -121,7 +131,11 @@ public class DisputeService {
     }
 
     private DisputeView view(Dispute d) {
+        return toView(d);
+    }
+
+    static DisputeView toView(Dispute d) {
         return new DisputeView(d.getId(), d.getBookingId(), d.getOpenedBy(), d.getReason(), d.getStatus(),
-                d.getResolution(), d.getResolvedAt(), d.getCreatedAt());
+                d.getResolution(), d.getResolvedAt(), d.getCreatedAt(), d.getCampaignCreatorId());
     }
 }

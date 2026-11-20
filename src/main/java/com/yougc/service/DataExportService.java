@@ -81,6 +81,10 @@ public class DataExportService {
         root.set("disputesOpened", many("SELECT booking_id, reason, status, resolution, created_at FROM disputes WHERE opened_by = :user ORDER BY created_at", p));
         root.set("messagesSent", many("SELECT conversation_id, content, message_type, file_url, created_at FROM messages "
                 + "WHERE sender_id = :user ORDER BY created_at", p));
+        root.set("filesUploaded", many("SELECT storage_key, mime_type, size_bytes, purpose, scan_status, created_at FROM files "
+                + "WHERE owner_id = :user AND deleted_at IS NULL ORDER BY created_at", p));
+        root.set("reportsFiled", many("SELECT target_type, target_id, reason, details, status, created_at FROM content_reports "
+                + "WHERE reporter_id = :user ORDER BY created_at", p));
         root.set("notifications", many("SELECT type, title, body, read_at, created_at FROM notifications WHERE user_id = :user ORDER BY created_at", p));
         root.set("notificationPreferences", many("SELECT channel, type, enabled FROM notification_preferences WHERE user_id = :user ORDER BY channel, type", p));
         root.set("devices", many("SELECT platform, last_seen_at, created_at FROM device_tokens WHERE user_id = :user ORDER BY created_at", p));

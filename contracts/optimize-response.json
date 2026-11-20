@@ -1,0 +1,12 @@
+{
+  "selected": [
+    "a",
+    "b",
+    "c"
+  ],
+  "totalPrice": 250.0,
+  "totalReach": 55000,
+  "totalScore": 2.4,
+  "reachMet": true,
+  "status": "OPTIMAL"
+}

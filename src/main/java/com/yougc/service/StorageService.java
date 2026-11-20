@@ -8,15 +8,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
+import java.io.InputStream;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -123,6 +126,19 @@ public class StorageService {
     /** Supprime un objet (sans erreur s'il n'existe plus). */
     public void delete(String key) {
         s3.deleteObject(DeleteObjectRequest.builder().bucket(props.bucket()).key(key).build());
+    }
+
+    /** Flux de lecture de l'objet (analyse antivirus) ; à fermer par l'appelant. */
+    public InputStream open(String key) {
+        return s3.getObject(GetObjectRequest.builder().bucket(props.bucket()).key(key).build());
+    }
+
+    /** URL de téléchargement pré-signée, valable quelques minutes : un fichier n'est jamais servi par une URL permanente. */
+    public String presignDownload(String key) {
+        return presigner.presignGetObject(GetObjectPresignRequest.builder()
+                .signatureDuration(Duration.ofMinutes(props.presignTtlMinutes()))
+                .getObjectRequest(GetObjectRequest.builder().bucket(props.bucket()).key(key).build())
+                .build()).url().toString();
     }
 
     public String publicUrl(String key) {

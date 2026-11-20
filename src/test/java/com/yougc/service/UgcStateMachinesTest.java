@@ -68,11 +68,12 @@ class UgcStateMachinesTest {
 
     private static final Map<CreatorCampaignStatus, Set<CreatorCampaignStatus>> CREATOR = Map.of(
             CreatorCampaignStatus.PENDING, EnumSet.of(CreatorCampaignStatus.ACCEPTED, CreatorCampaignStatus.DECLINED, CreatorCampaignStatus.REPLACED),
-            CreatorCampaignStatus.ACCEPTED, EnumSet.of(CreatorCampaignStatus.DELIVERED),
+            CreatorCampaignStatus.ACCEPTED, EnumSet.of(CreatorCampaignStatus.DELIVERED, CreatorCampaignStatus.REMOVED),
             CreatorCampaignStatus.DECLINED, EnumSet.of(CreatorCampaignStatus.REPLACED),
             CreatorCampaignStatus.REPLACED, EnumSet.noneOf(CreatorCampaignStatus.class),
             CreatorCampaignStatus.DELIVERED, EnumSet.of(CreatorCampaignStatus.PAID),
-            CreatorCampaignStatus.PAID, EnumSet.noneOf(CreatorCampaignStatus.class));
+            CreatorCampaignStatus.PAID, EnumSet.noneOf(CreatorCampaignStatus.class),
+            CreatorCampaignStatus.REMOVED, EnumSet.noneOf(CreatorCampaignStatus.class));
 
     @ParameterizedTest
     @EnumSource(CreatorCampaignStatus.class)

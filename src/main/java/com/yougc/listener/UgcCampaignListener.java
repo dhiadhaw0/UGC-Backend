@@ -22,11 +22,15 @@ public class UgcCampaignListener {
     private final ShippingService shipping;
     private final UgcScoreService scores;
 
-    public UgcCampaignListener(UgcCampaignService campaigns, ShippingService shipping, UgcScoreService scores) {
+    public UgcCampaignListener(UgcCampaignService campaigns, ShippingService shipping, UgcScoreService scores,
+                               com.yougc.service.ChatService chat) {
+        this.chat = chat;
         this.campaigns = campaigns;
         this.shipping = shipping;
         this.scores = scores;
     }
+
+    private final com.yougc.service.ChatService chat;
 
     @EventListener
     public void onFunded(CampaignFundedEvent event) {
@@ -36,6 +40,13 @@ public class UgcCampaignListener {
     @EventListener
     public void onActivated(CampaignActivatedEvent event) {
         shipping.createForCampaign(event.campaignId());
+        chat.openCampaignConversation(event.campaignId(), campaigns.brandUserIdOf(event.campaignId()),
+                campaigns.creatorUserIds(event.campaignId(), java.util.EnumSet.of(com.yougc.enums.CreatorCampaignStatus.ACCEPTED)));
+    }
+
+    @EventListener
+    public void onCreatorRemoved(com.yougc.event.UgcEvents.CampaignCreatorRemovedEvent event) {
+        chat.leaveCampaignConversation(event.campaignId(), campaigns.userIdOfCreator(event.creatorId()));
     }
 
     @EventListener

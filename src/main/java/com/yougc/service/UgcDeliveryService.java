@@ -1,6 +1,7 @@
 package com.yougc.service;
 
 import com.yougc.dto.Actor;
+import com.yougc.enums.FileScanStatus;
 import com.yougc.dto.Commands.PresignRequest;
 import com.yougc.dto.UgcDtos.UgcDeliverableRequest;
 import com.yougc.dto.UgcDtos.UgcDeliverableView;
@@ -62,6 +63,8 @@ public class UgcDeliveryService {
     private final CampaignCreatorStateMachine creatorMachine;
     private final EscrowService escrow;
     private final StorageService storage;
+    private final FileService fileService;
+    private final CampaignDisputeService campaignDisputes;
     private final PlatformSettingsService settings;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -70,7 +73,7 @@ public class UgcDeliveryService {
     public UgcDeliveryService(UgcDeliverableRepository deliverables, CampaignCreatorRepository campaignCreators,
                               UgcShippingRepository shippings, UgcCampaignService campaigns, UgcDeliverableStateMachine machine,
                               CampaignCreatorStateMachine creatorMachine, EscrowService escrow, StorageService storage,
-                              PlatformSettingsService settings, ApplicationEventPublisher events, TransactionTemplate tx, Clock clock) {
+                              FileService fileService, CampaignDisputeService campaignDisputes, PlatformSettingsService settings, ApplicationEventPublisher events, TransactionTemplate tx, Clock clock) {
         this.deliverables = deliverables;
         this.campaignCreators = campaignCreators;
         this.shippings = shippings;
@@ -79,6 +82,8 @@ public class UgcDeliveryService {
         this.creatorMachine = creatorMachine;
         this.escrow = escrow;
         this.storage = storage;
+        this.fileService = fileService;
+        this.campaignDisputes = campaignDisputes;
         this.settings = settings;
         this.events = events;
         this.tx = tx;
@@ -115,6 +120,7 @@ public class UgcDeliveryService {
                 "UPLOAD_NOT_FOUND", "No uploaded file found for " + key + "; upload it with the pre-signed URL first"));
         MediaType mediaType = storage.validate(object.contentType(), object.sizeBytes() == null ? 0 : object.sizeBytes());
         long size = object.sizeBytes() == null ? 0 : object.sizeBytes();
+        fileService.register(actor.userId(), key, object.contentType(), size, com.yougc.enums.FilePurpose.UGC_DELIVERABLE);
         Instant now = clock.instant();
         String url = storage.publicUrl(key);
 
@@ -176,6 +182,10 @@ public class UgcDeliveryService {
             throw new ConflictException("RAW_NOT_REVIEWED", "RAW files are not reviewed");
         }
         requireCampaignOpen(p.campaign());
+        if (campaignDisputes.isFrozen(p.creator().getId())) {
+            throw new ConflictException("FUNDS_FROZEN", "This creator's share is frozen by a dispute");
+        }
+        fileService.requireClean(List.of(d.getStorageKey())); // jamais de validation (donc de paiement) d'un fichier non analysé
         machine.transition(d, DeliverableStatus.APPROVED);
         d.recordReview(null, clock.instant());
         CampaignCreator cc = p.creator();
@@ -226,18 +236,20 @@ public class UgcDeliveryService {
         UgcCampaignService.Participation p = campaigns.participation(actor, campaignCreatorId, false);
         boolean showRaw = !actor.isBrand() || p.creator().getStatus() == CreatorCampaignStatus.PAID;
         int max = maxRevisions(); // lu une seule fois : pas une requête par fichier
-        return deliverables.findByCampaignCreatorIdOrderByUploadedAtAsc(campaignCreatorId).stream()
-                .filter(d -> showRaw || d.getType() != DeliverableType.RAW).map(d -> view(d, max)).toList();
+        List<UgcDeliverable> visible = deliverables.findByCampaignCreatorIdOrderByUploadedAtAsc(campaignCreatorId).stream()
+                .filter(d -> showRaw || d.getType() != DeliverableType.RAW).toList();
+        Map<String, FileScanStatus> statuses = fileService.statuses(visible.stream().map(UgcDeliverable::getStorageKey).toList());
+        return visible.stream().map(d -> view(d, max, statuses.get(d.getStorageKey()))).toList();
     }
 
     private UgcDeliverableView view(UgcDeliverable d) {
-        return view(d, maxRevisions());
+        return view(d, maxRevisions(), fileService.statuses(List.of(d.getStorageKey())).get(d.getStorageKey()));
     }
 
-    private UgcDeliverableView view(UgcDeliverable d, int maxRevisions) {
-        return new UgcDeliverableView(d.getId(), d.getCampaignCreatorId(), d.getType(), d.getFileUrl(), d.getMediaType(),
-                d.getSizeBytes(), d.getStatus(), d.getRevisionCount(), maxRevisions, d.getReviewComment(), d.getUploadedAt(),
-                d.getReviewedAt());
+    private UgcDeliverableView view(UgcDeliverable d, int maxRevisions, FileScanStatus scan) {
+        return new UgcDeliverableView(d.getId(), d.getCampaignCreatorId(), d.getType(), fileService.downloadUrl(d.getStorageKey(), scan),
+                d.getMediaType(), d.getSizeBytes(), d.getStatus(), d.getRevisionCount(), maxRevisions, d.getReviewComment(),
+                d.getUploadedAt(), d.getReviewedAt(), scan);
     }
 
     // ------------------------------------------------------------------ tâches planifiées
@@ -252,6 +264,8 @@ public class UgcDeliveryService {
             try {
                 tx.executeWithoutResult(s -> doApprove(system, id, true));
                 done++;
+            } catch (ConflictException | ApiException e) {
+                log.info("Content {} not auto-approved yet: {}", id, e.getMessage()); // analyse antivirus en cours ou fichier infecté
             } catch (RuntimeException e) {
                 log.error("Could not auto-approve content {}: {}", id, e.getMessage());
             }

@@ -31,8 +31,9 @@ public final class AdminDtos {
                                    String currency, PaymentStatus status, Instant paidAt, BigDecimal escrowBalance) {
     }
 
+    /** {@code bookingId} ou {@code campaignCreatorId} : exactement un des deux est renseigné. */
     public record DisputeView(UUID id, UUID bookingId, UUID openedBy, String reason, DisputeStatus status,
-                              String resolution, Instant resolvedAt, Instant createdAt) {
+                              String resolution, Instant resolvedAt, Instant createdAt, UUID campaignCreatorId) {
     }
 
     /** POST /bookings/{id}/disputes */

@@ -34,10 +34,15 @@ public abstract class AbstractDeliveryTest extends AbstractPaymentTest {
 
     /** Idem pour n'importe quelle route de pré-signature. */
     protected String uploadVia(String presignPath, Account creator, String contentType, int size) throws Exception {
+        return uploadBytesVia(presignPath, creator, contentType, new byte[size]);
+    }
+
+    /** Envoie un contenu précis (par exemple la chaîne de test EICAR pour l'antivirus). */
+    protected String uploadBytesVia(String presignPath, Account creator, String contentType, byte[] content) throws Exception {
         JsonNode presigned = body(postJson(presignPath, creator.accessToken(),
-                Map.of("contentType", contentType, "sizeBytes", size)).andExpect(status().isOk()));
+                Map.of("contentType", contentType, "sizeBytes", content.length)).andExpect(status().isOk()));
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(presigned.get("uploadUrl").asText()))
-                .PUT(HttpRequest.BodyPublishers.ofByteArray(new byte[size]));
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(content));
         presigned.get("headers").fields().forEachRemaining(e -> {
             if (!e.getKey().equalsIgnoreCase("content-type")) {
                 req.header(e.getKey(), e.getValue().asText());

@@ -53,6 +53,28 @@ services:
       - "1025:1025"   # SMTP
       - "8025:8025"   # interface web
 
+  # Antivirus ClamAV (clamd, port 3310). Démarrage : docker compose --profile av up -d (le premier démarrage télécharge
+  # les signatures : compter quelques minutes). Activer ensuite côté application : YOUGC_ANTIVIRUS_ENABLED=true.
+  # StreamMaxLength doit couvrir la plus grande vidéo acceptée (yougc.storage.max-video-bytes = 500 Mo).
+  clamav:
+    profiles: ["av"]
+    image: clamav/clamav:1.4
+    container_name: yougc-clamav
+    environment:
+      CLAMD_CONF_StreamMaxLength: 600M
+      CLAMD_CONF_MaxFileSize: 600M
+      CLAMD_CONF_MaxScanSize: 600M
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
   # Service IA (FastAPI) : Brand Fit, brief (API Claude), prévision de vues, optimisation de shortlist.
   # Démarrage : docker compose --profile ai up -d  (AI_SERVICE_TOKEN obligatoire, à définir dans .env)
   ai-service:
@@ -67,6 +89,7 @@ services:
       - "8000:8000"
 
 volumes:
+  clamav-data:
   postgres-data:
   redis-data:
   minio-data:

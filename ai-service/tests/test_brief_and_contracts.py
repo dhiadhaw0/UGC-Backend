@@ -4,7 +4,7 @@ import pytest
 
 from app.brief import AnthropicBriefLlm, BriefGenerationError, BriefPayload, build_llm, build_prompt
 from app.schemas import (BriefRequest, BriefResponse, OptimizeRequest, OptimizeResponse, ScoreRequest, ScoreResponse,
-                         ViewsRequest, ViewsResponse)
+                         ViewsBatchRequest, ViewsBatchResponse, ViewsRequest, ViewsResponse)
 
 from .conftest import AUTH, FakeLlm, contract
 
@@ -120,7 +120,8 @@ def test_no_api_key_means_no_llm():
     ("score-request.json", ScoreRequest), ("score-response.json", ScoreResponse),
     ("views-request.json", ViewsRequest), ("views-response.json", ViewsResponse),
     ("brief-request.json", BriefRequest), ("brief-response.json", BriefResponse),
-    ("optimize-request.json", OptimizeRequest),
+    ("optimize-request.json", OptimizeRequest), ("optimize-response.json", OptimizeResponse),
+    ("views-batch-request.json", ViewsBatchRequest), ("views-batch-response.json", ViewsBatchResponse),
 ])
 def test_contract_files_round_trip_without_losing_or_inventing_fields(name, model):
     fixture = contract(name)

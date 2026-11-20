@@ -57,6 +57,12 @@ class OpenApiIT extends AbstractApiTest {
             "POST /api/v1/ugc/campaign-creators/{id}/insights", "GET /api/v1/ugc/campaigns/{id}/insights",
             "GET /api/v1/ugc/campaigns/{id}/report",
             "GET /api/v1/me/export", "POST /api/v1/me/erasure",
+            "POST /api/v1/conversations/{id}/uploads/presign", "POST /api/v1/reports", "GET /api/v1/reports/mine",
+            "GET /api/v1/admin/reports", "POST /api/v1/admin/reports/{id}/resolve",
+            "GET /api/v1/admin/files", "POST /api/v1/admin/files/{id}/rescan",
+            "GET /api/v1/creators/me/social-connections", "PUT /api/v1/creators/me/social-connections/{platform}",
+            "DELETE /api/v1/creators/me/social-connections/{platform}",
+            "POST /api/v1/ugc/campaign-creators/{id}/disputes", "POST /api/v1/admin/ugc/campaign-creators/{id}/refund",
             "GET /api/v1/health");
 
     @Test

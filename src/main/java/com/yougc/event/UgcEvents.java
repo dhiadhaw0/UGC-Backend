@@ -31,6 +31,18 @@ public final class UgcEvents {
     public record CampaignCompletedEvent(UUID campaignId) {
     }
 
+    /** Litige ouvert sur la part d'un créateur de campagne (par la marque ou par ce créateur). */
+    public record CampaignDisputeOpenedEvent(UUID disputeId, UUID campaignId, UUID campaignCreatorId, UUID creatorId, UUID openedBy) {
+    }
+
+    public record CampaignDisputeResolvedEvent(UUID disputeId, UUID campaignId, UUID campaignCreatorId, UUID creatorId,
+                                               com.yougc.enums.DisputeDecision decision) {
+    }
+
+    /** Un créateur est retiré de la campagne après l'activation : sa part du séquestre est remboursée à la marque. */
+    public record CampaignCreatorRemovedEvent(UUID campaignId, UUID campaignCreatorId, UUID creatorId, String reason) {
+    }
+
     public record ProductShippedEvent(UUID campaignId, UUID campaignCreatorId, UUID creatorId) {
     }
 

@@ -30,6 +30,30 @@ def test_views_follow_category_and_reliability(client):
     assert interval["low"] < interval["views"] < interval["high"]
 
 
+def test_the_batch_endpoint_predicts_every_creator_in_order(client):
+    response = client.post("/v1/predict/views/batch", json=contract("views-batch-request.json"), headers=AUTH)
+    assert response.status_code == 200
+    assert response.json() == contract("views-batch-response.json")
+
+
+def test_the_batch_gives_the_same_numbers_as_single_predictions(client):
+    request = contract("views-batch-request.json")
+    batch = client.post("/v1/predict/views/batch", json=request, headers=AUTH).json()["views"]
+    for creator, estimate in zip(request["creators"], batch):
+        single = client.post("/v1/predict/views", json={"context": request["context"], "creator": creator}, headers=AUTH).json()
+        assert estimate["id"] == creator["id"]
+        assert (estimate["views"], estimate["low"], estimate["high"]) == (single["views"], single["low"], single["high"])
+
+
+def test_the_batch_is_authenticated_and_bounded(client):
+    request = contract("views-batch-request.json")
+    assert client.post("/v1/predict/views/batch", json=request).status_code == 401
+    request["creators"] = [request["creators"][0]] * 501
+    assert client.post("/v1/predict/views/batch", json=request, headers=AUTH).status_code == 422
+    request["creators"] = []
+    assert client.post("/v1/predict/views/batch", json=request, headers=AUTH).json()["views"] == []
+
+
 # ---------------------------------------------------------------- optimisation
 
 def test_the_contract_example_selects_the_best_team_within_the_constraints(client):
@@ -41,6 +65,11 @@ def test_the_contract_example_selects_the_best_team_within_the_constraints(clien
     assert body["totalReach"] == 55_000
     assert body["reachMet"] is True
     assert body["status"] == "OPTIMAL"
+
+
+def test_the_optimization_answer_matches_the_contract_file(client):
+    response = client.post("/v1/shortlist/optimize", json=contract("optimize-request.json"), headers=AUTH)
+    assert response.json() == contract("optimize-response.json")
 
 
 def test_the_budget_is_never_exceeded(client):

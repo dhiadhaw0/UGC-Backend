@@ -14,6 +14,7 @@ import com.yougc.entity.DeliveryFile;
 import com.yougc.enums.BookingStatus;
 import com.yougc.enums.DeliverableType;
 import com.yougc.enums.DeliveryStatus;
+import com.yougc.enums.FileScanStatus;
 import com.yougc.enums.MediaType;
 import com.yougc.event.DeliveryEvents.DeliveryApprovedEvent;
 import com.yougc.event.DeliveryEvents.DeliverySubmittedEvent;
@@ -63,6 +64,7 @@ public class DeliveryService {
     private final BookingService bookings;
     private final CreatorProfileService creatorProfiles;
     private final StorageService storage;
+    private final FileService fileService;
     private final EscrowService escrow;
     private final DeliveryStateMachine machine;
     private final PlatformSettingsService settings;
@@ -73,7 +75,7 @@ public class DeliveryService {
 
     public DeliveryService(DeliveryRepository deliveries, DeliveryFileRepository files, PaymentSplitRepository splits,
                            BriefRepository briefs, BookingService bookings, CreatorProfileService creatorProfiles,
-                           StorageService storage, EscrowService escrow, DeliveryStateMachine machine,
+                           StorageService storage, FileService fileService, EscrowService escrow, DeliveryStateMachine machine,
                            PlatformSettingsService settings, NotificationService notifications,
                            ApplicationEventPublisher events, TransactionTemplate tx, Clock clock) {
         this.deliveries = deliveries;
@@ -83,6 +85,7 @@ public class DeliveryService {
         this.bookings = bookings;
         this.creatorProfiles = creatorProfiles;
         this.storage = storage;
+        this.fileService = fileService;
         this.escrow = escrow;
         this.machine = machine;
         this.settings = settings;
@@ -143,6 +146,8 @@ public class DeliveryService {
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UPLOAD_NOT_FOUND",
                             "No uploaded file found for " + f.storageKey() + "; upload it with the pre-signed URL first"));
             MediaType mediaType = storage.validate(object.contentType(), object.sizeBytes() == null ? 0 : object.sizeBytes());
+            fileService.register(actor.userId(), f.storageKey(), object.contentType(), object.sizeBytes() == null ? 0 : object.sizeBytes(),
+                    com.yougc.enums.FilePurpose.DELIVERY);
             files.save(new DeliveryFile(delivery.getId(), storage.publicUrl(f.storageKey()), f.storageKey(), f.fileType(),
                     mediaType, object.sizeBytes(), now));
             reviewable |= f.fileType() != DeliverableType.RAW;
@@ -188,6 +193,9 @@ public class DeliveryService {
         if (!automatic) {
             requireBrand(actor, delivery.getBookingId());
         }
+        // jamais de validation (donc de libération du séquestre) tant qu'un fichier n'est pas analysé et sain
+        fileService.requireClean(files.findByDeliveryIdInOrderByUploadedAtAsc(List.of(delivery.getId())).stream()
+                .map(DeliveryFile::getStorageKey).toList());
         machine.transition(delivery, DeliveryStatus.APPROVED);
         delivery.recordReview(clock.instant(), automatic ? "Auto-approved: no answer from the brand" : null);
         deliveries.flush();
@@ -240,23 +248,26 @@ public class DeliveryService {
         List<Delivery> mine = deliveries.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
                 .filter(d -> viewerCreator == null || d.getCreatorId().equals(viewerCreator)).toList();
         // Fichiers de toutes les livraisons en une requête, plafond de révisions lu une seule fois (pas de N+1).
-        Map<UUID, List<DeliveryFile>> filesByDelivery = mine.isEmpty() ? Map.of()
-                : files.findByDeliveryIdInOrderByUploadedAtAsc(mine.stream().map(Delivery::getId).toList()).stream()
-                .collect(Collectors.groupingBy(DeliveryFile::getDeliveryId));
+        List<DeliveryFile> allFiles = mine.isEmpty() ? List.of()
+                : files.findByDeliveryIdInOrderByUploadedAtAsc(mine.stream().map(Delivery::getId).toList());
+        Map<UUID, List<DeliveryFile>> filesByDelivery = allFiles.stream().collect(Collectors.groupingBy(DeliveryFile::getDeliveryId));
+        Map<String, FileScanStatus> scans = fileService.statuses(allFiles.stream().map(DeliveryFile::getStorageKey).toList());
         int max = maxRevisions();
-        return mine.stream().map(d -> view(d, actor, filesByDelivery.getOrDefault(d.getId(), List.of()), max)).toList();
+        return mine.stream().map(d -> view(d, actor, filesByDelivery.getOrDefault(d.getId(), List.of()), max, scans)).toList();
     }
 
     /** RAW : visibles par le créateur et l'admin ; par la marque seulement une fois le paiement du créateur libéré. */
     private DeliveryView view(Delivery d, Actor actor) {
-        return view(d, actor, files.findByDeliveryIdInOrderByUploadedAtAsc(List.of(d.getId())), maxRevisions());
+        List<DeliveryFile> deliveryFiles = files.findByDeliveryIdInOrderByUploadedAtAsc(List.of(d.getId()));
+        return view(d, actor, deliveryFiles, maxRevisions(), fileService.statuses(deliveryFiles.stream().map(DeliveryFile::getStorageKey).toList()));
     }
 
-    private DeliveryView view(Delivery d, Actor actor, List<DeliveryFile> deliveryFiles, int maxRevisions) {
+    private DeliveryView view(Delivery d, Actor actor, List<DeliveryFile> deliveryFiles, int maxRevisions, Map<String, FileScanStatus> scans) {
         boolean showRaw = !actor.isBrand() || splits.isReleased(d.getBookingId(), d.getCreatorId());
         List<DeliveryFileView> fileViews = deliveryFiles.stream()
                 .filter(f -> showRaw || f.getFileType() != DeliverableType.RAW)
-                .map(f -> new DeliveryFileView(f.getId(), f.getFileUrl(), f.getFileType(), f.getMediaType(), f.getSizeBytes(), f.getUploadedAt()))
+                .map(f -> new DeliveryFileView(f.getId(), fileService.downloadUrl(f.getStorageKey(), scans.get(f.getStorageKey())), f.getFileType(),
+                        f.getMediaType(), f.getSizeBytes(), f.getUploadedAt(), scans.get(f.getStorageKey())))
                 .toList();
         return new DeliveryView(d.getId(), d.getBookingId(), d.getCreatorId(), d.getStatus(), d.getSubmittedAt(),
                 d.getReviewedAt(), d.getReviewComment(), d.getRevisionCount(), maxRevisions, fileViews);
@@ -273,6 +284,8 @@ public class DeliveryService {
             try {
                 tx.executeWithoutResult(s -> doApprove(null, id, true));
                 done++;
+            } catch (ConflictException | ApiException e) {
+                log.info("Delivery {} not auto-approved yet: {}", id, e.getMessage()); // analyse antivirus en cours ou fichier infecté
             } catch (RuntimeException e) {
                 log.error("Could not auto-approve delivery {}: {}", id, e.getMessage());
             }

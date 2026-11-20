@@ -94,9 +94,11 @@ public class NotificationListener {
             return; // message système
         }
         UUID bookingId = chat.bookingOfConversation(e.conversationId());
+        UUID campaignId = chat.campaignOfConversation(e.conversationId());
         String preview = chat.preview(e.messageId());
         chat.otherParticipants(e.conversationId(), e.senderId()).forEach(u -> notifications.notify(u, NotificationType.NEW_MESSAGE,
-                preview, Map.of("conversationId", e.conversationId().toString(), "bookingId", bookingId == null ? "" : bookingId.toString())));
+                preview, Map.of("conversationId", e.conversationId().toString(), "bookingId", bookingId == null ? "" : bookingId.toString(),
+                        "campaignId", campaignId == null ? "" : campaignId.toString())));
     }
 
     @EventListener

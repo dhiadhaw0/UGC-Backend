@@ -22,6 +22,10 @@ yougc:
   stripe:
     secret-key: ${STRIPE_SECRET_KEY}        # obligatoire
     webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+  antivirus:
+    enabled: true                    # imposé en production : aucun fichier n'est servi sans analyse ClamAV
+    host: ${CLAMAV_HOST}
+    port: ${CLAMAV_PORT:3310}
   storage:
     endpoint: ${S3_ENDPOINT}
     access-key: ${S3_ACCESS_KEY}

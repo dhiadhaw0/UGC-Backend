@@ -5,6 +5,9 @@ import com.yougc.event.UgcEvents.CampaignActivatedEvent;
 import com.yougc.event.UgcEvents.CampaignCancelledEvent;
 import com.yougc.event.UgcEvents.CampaignEscrowReleasedEvent;
 import com.yougc.event.UgcEvents.CampaignOfferSentEvent;
+import com.yougc.event.UgcEvents.CampaignCreatorRemovedEvent;
+import com.yougc.event.UgcEvents.CampaignDisputeOpenedEvent;
+import com.yougc.event.UgcEvents.CampaignDisputeResolvedEvent;
 import com.yougc.event.UgcEvents.CampaignPaymentRefundedEvent;
 import com.yougc.event.UgcEvents.DeadlineReminderDueEvent;
 import com.yougc.event.UgcEvents.OfferRespondedEvent;
@@ -18,6 +21,7 @@ import com.yougc.service.UgcCampaignService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -93,6 +97,25 @@ public class UgcNotificationListener {
     public void onRefunded(CampaignPaymentRefundedEvent e) {
         notifications.notify(campaigns.brandUserIdOf(e.campaignId()), NotificationType.PAYMENT_REFUNDED,
                 e.amount().toPlainString() + " €", Map.of("campaignId", e.campaignId().toString()));
+    }
+
+    @EventListener
+    public void onDisputeOpened(CampaignDisputeOpenedEvent e) {
+        UUID creatorUser = creatorProfiles.userIdOfCreator(e.creatorId());
+        UUID other = e.openedBy().equals(creatorUser) ? campaigns.brandUserIdOf(e.campaignId()) : creatorUser;
+        notifications.notify(other, NotificationType.DISPUTE_OPENED, nameOf(e.campaignId()), data(e.campaignId(), e.campaignCreatorId()));
+    }
+
+    @EventListener
+    public void onDisputeResolved(CampaignDisputeResolvedEvent e) {
+        for (UUID user : List.of(campaigns.brandUserIdOf(e.campaignId()), creatorProfiles.userIdOfCreator(e.creatorId()))) {
+            notifications.notify(user, NotificationType.DISPUTE_RESOLVED, e.decision().name(), data(e.campaignId(), e.campaignCreatorId()));
+        }
+    }
+
+    @EventListener
+    public void onCreatorRemoved(CampaignCreatorRemovedEvent e) {
+        notifyCreator(e.creatorId(), NotificationType.UGC_CREATOR_REMOVED, e.reason() == null ? "" : e.reason(), e.campaignId(), e.campaignCreatorId());
     }
 
     @EventListener

@@ -45,6 +45,30 @@ public final class AiDtos {
     public record ViewsResponse(long views, long low, long high, String modelVersion) {
     }
 
+    /** Prévision de vues d'une shortlist entière en une requête (POST /v1/predict/views/batch). */
+    public record ViewsBatchRequest(ScoreContext context, List<CreatorFeatures> creators) {
+    }
+
+    public record ViewsEstimate(String id, long views, long low, long high) {
+    }
+
+    public record ViewsBatchResponse(List<ViewsEstimate> views, String modelVersion) {
+    }
+
+    // ------------------------------------------------------------------ optimisation de shortlist
+
+    public record OptimizeCandidate(String id, double score, double price, String tier, long estimatedViews) {
+    }
+
+    /** {@code maxPerTier} : plafond de créateurs par tier (null = aucun plafond). */
+    public record OptimizeRequest(List<OptimizeCandidate> candidates, double budget, int count, Long targetReach,
+                                  Map<String, Integer> maxPerTier) {
+    }
+
+    public record OptimizeResponse(List<String> selected, double totalPrice, long totalReach, double totalScore,
+                                   boolean reachMet, String status) {
+    }
+
     // ------------------------------------------------------------------ brief
 
     public record BriefRequest(String objective, String productType, String productDescription, List<String> countries,

@@ -95,6 +95,24 @@ public class AnalyticsService {
         return view(saved);
     }
 
+    /**
+     * Relevé automatique (job de synchronisation) : même contrôle de cohérence que la saisie, source API. Le créateur et la
+     * marque n'interviennent pas ; l'événement déclenche le recalcul des scores comme pour une saisie manuelle.
+     *
+     * @return false si les chiffres reçus sont incohérents (interactions > vues) : rien n'est enregistré
+     */
+    @Transactional
+    public boolean recordFromApi(UUID campaignId, UUID campaignCreatorId, UUID creatorId, String postUrl, InsightCollector.Metrics m) {
+        long interactions = m.likes() + m.comments() + m.shares() + m.saves();
+        if (m.views() < 0 || interactions > m.views()) {
+            return false;
+        }
+        insights.saveAndFlush(new UgcInsight(campaignCreatorId, postUrl, m.views(), m.likes(), m.comments(), m.shares(), m.saves(),
+                engagement(interactions, m.views()), InsightSource.API, clock.instant()));
+        events.publishEvent(new InsightRecordedEvent(campaignId, campaignCreatorId, creatorId));
+        return true;
+    }
+
     // ------------------------------------------------------------------ lecture
 
     @Transactional(readOnly = true)

@@ -15,6 +15,8 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     Page<Message> findByConversationId(UUID conversationId, Pageable pageable);
 
+    Optional<Message> findByStorageKey(String storageKey);
+
     Optional<Message> findFirstByConversationIdOrderByCreatedAtDescIdDesc(UUID conversationId);
 
     /** Messages des autres arrivés après {@code since} (les messages SYSTEM comptent). */

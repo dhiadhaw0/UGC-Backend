@@ -17,8 +17,12 @@ import java.util.UUID;
 @SQLRestriction("deleted_at is null")
 public class Dispute extends BaseEntity {
 
-    @Column(name = "booking_id", nullable = false, updatable = false)
+    /** null pour le litige d'un créateur de campagne UGC (exactement un des deux parents, contrainte en base). */
+    @Column(name = "booking_id", updatable = false)
     private UUID bookingId;
+
+    @Column(name = "campaign_creator_id", updatable = false)
+    private UUID campaignCreatorId;
 
     @Column(name = "opened_by", nullable = false, updatable = false)
     private UUID openedBy;
@@ -47,6 +51,19 @@ public class Dispute extends BaseEntity {
         this.bookingId = bookingId;
         this.openedBy = openedBy;
         this.reason = reason;
+    }
+
+    /** Litige sur la part d'un créateur de campagne : seule cette part est gelée. */
+    public static Dispute forCampaignCreator(UUID campaignCreatorId, UUID openedBy, String reason) {
+        Dispute d = new Dispute();
+        d.campaignCreatorId = campaignCreatorId;
+        d.openedBy = openedBy;
+        d.reason = reason;
+        return d;
+    }
+
+    public UUID getCampaignCreatorId() {
+        return campaignCreatorId;
     }
 
     /** Appelé uniquement par {@code DisputeStateMachine}. */

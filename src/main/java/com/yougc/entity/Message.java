@@ -32,8 +32,53 @@ public class Message extends BaseEntity {
     @Column(name = "file_url", updatable = false)
     private String fileUrl;
 
+    /** Pièce jointe : clé de l'objet dans le stockage (fichier enregistré dans {@code files}, donc analysé). */
+    @Column(name = "storage_key", updatable = false)
+    private String storageKey;
+
+    @Column(name = "hidden_at")
+    private java.time.Instant hiddenAt;
+
+    @Column(name = "hidden_by")
+    private UUID hiddenBy;
+
+    @Column(name = "hidden_reason")
+    private String hiddenReason;
+
     protected Message() {
         // JPA
+    }
+
+    public Message(UUID conversationId, UUID senderId, String content, MessageType messageType, String fileUrl, String storageKey) {
+        this(conversationId, senderId, content, messageType, fileUrl);
+        this.storageKey = storageKey;
+    }
+
+    /** Retire le message (modération) : la ligne est conservée pour l'audit, le contenu n'est plus servi. */
+    public void hide(UUID moderatorId, String reason, java.time.Instant now) {
+        this.hiddenAt = now;
+        this.hiddenBy = moderatorId;
+        this.hiddenReason = reason;
+    }
+
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    public boolean isHidden() {
+        return hiddenAt != null;
+    }
+
+    public java.time.Instant getHiddenAt() {
+        return hiddenAt;
+    }
+
+    public UUID getHiddenBy() {
+        return hiddenBy;
+    }
+
+    public String getHiddenReason() {
+        return hiddenReason;
     }
 
     public Message(UUID conversationId, UUID senderId, String content, MessageType messageType, String fileUrl) {

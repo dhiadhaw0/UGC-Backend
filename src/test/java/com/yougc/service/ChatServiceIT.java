@@ -2,7 +2,7 @@ package com.yougc.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yougc.event.ChatMessageSentEvent;
-import com.yougc.support.AbstractBookingTest;
+import com.yougc.support.AbstractDeliveryTest;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Messagerie REST : ouverture à la confirmation, participants, historique paginé, accusés de lecture. */
-class ChatServiceIT extends AbstractBookingTest {
+class ChatServiceIT extends AbstractDeliveryTest {
 
     private String conversationOf(Account who, String bookingId) throws Exception {
         JsonNode convs = body(getJson("/api/v1/conversations", who.accessToken()).andExpect(status().isOk()));
@@ -94,9 +94,11 @@ class ChatServiceIT extends AbstractBookingTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.senderId").value(s.videographer.userId().toString()))
                 .andExpect(jsonPath("$.senderName").value(org.hamcrest.Matchers.startsWith("Fixture VIDEOGRAPHER")));
+        String key = uploadBytesVia("/api/v1/conversations/" + conv + "/uploads/presign", s.audio, "application/pdf", new byte[4096]);
         postJson("/api/v1/conversations/" + conv + "/messages", s.audio.accessToken(), Map.of("messageType", "FILE",
-                "fileUrl", "https://cdn.example.com/brief.pdf", "content", "Le brief")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.fileUrl").value("https://cdn.example.com/brief.pdf"));
+                "storageKey", key, "content", "Le brief")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.scanStatus").value("CLEAN")) // antivirus désactivé dans ce profil de test
+                .andExpect(jsonPath("$.fileUrl").value(org.hamcrest.Matchers.containsString(key)));
 
         JsonNode page0 = body(getJson("/api/v1/conversations/" + conv + "/messages?size=2&page=0", s.brand.accessToken()));
         assertThat(page0.get("totalElements").asInt()).isEqualTo(4); // 3 + le message système
@@ -121,7 +123,13 @@ class ChatServiceIT extends AbstractBookingTest {
         postJson(url, s.brand.accessToken(), text("   ")).andExpect(status().isBadRequest());
         postJson(url, s.brand.accessToken(), Map.of("messageType", "TEXT")).andExpect(status().isBadRequest());
         postJson(url, s.brand.accessToken(), Map.of("messageType", "FILE", "content", "sans fichier")).andExpect(status().isBadRequest());
+        // une pièce jointe est un fichier téléversé : jamais une URL libre, jamais le fichier d'un autre
         postJson(url, s.brand.accessToken(), Map.of("messageType", "FILE", "fileUrl", "javascript:alert(1)")).andExpect(status().isBadRequest());
+        postJson(url, s.brand.accessToken(), Map.of("messageType", "FILE", "storageKey", "conversations/" + conv + "/" + UUID.randomUUID() + "/x.pdf"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FOREIGN_STORAGE_KEY"));
+        postJson(url, s.brand.accessToken(), Map.of("messageType", "FILE", "storageKey", "conversations/" + conv + "/" + s.brand.userId() + "/nope.pdf"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("UPLOAD_NOT_FOUND"));
+        postJson(url, s.brand.accessToken(), Map.of("messageType", "TEXT", "content", "hi", "storageKey", "x")).andExpect(status().isBadRequest());
         postJson(url, s.brand.accessToken(), text("x".repeat(4001))).andExpect(status().isBadRequest());
         postJson(url, s.brand.accessToken(), Map.of("content", "pas de type")).andExpect(status().isBadRequest());
         postJson(url, s.brand.accessToken(), text("x".repeat(4000))).andExpect(status().isCreated());

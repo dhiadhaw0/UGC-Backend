@@ -2,6 +2,7 @@ package com.yougc.service;
 
 import com.yougc.dto.Actor;
 import com.yougc.dto.PaymentDtos.PayIntentView;
+import com.yougc.dto.PaymentDtos.RefundView;
 import com.yougc.dto.UgcDtos.CampaignPaymentView;
 import com.yougc.dto.UgcDtos.CampaignSplitView;
 import com.yougc.entity.CampaignCreator;
@@ -12,6 +13,7 @@ import com.yougc.enums.CampaignStatus;
 import com.yougc.enums.CreatorCampaignStatus;
 import com.yougc.enums.PaymentStatus;
 import com.yougc.enums.SplitStatus;
+import com.yougc.event.UgcEvents.CampaignCreatorRemovedEvent;
 import com.yougc.event.UgcEvents.CampaignFundedEvent;
 import com.yougc.exception.ApiException;
 import com.yougc.exception.ConflictException;
@@ -55,12 +57,15 @@ public class CampaignPaymentService {
     private final IdempotencyService idempotency;
     private final PlatformSettingsService settings;
     private final BrandProfileService brands;
+    private final CampaignCreatorStateMachine creatorMachine;
+    private final CampaignDisputeService campaignDisputes;
     private final ApplicationEventPublisher events;
 
     public CampaignPaymentService(PaymentRepository payments, PaymentSplitRepository splits, CampaignCreatorRepository campaignCreators,
                                   UgcCampaignService campaigns, StripeGateway stripe,
                                   LedgerService ledger, EscrowService escrow, IdempotencyService idempotency,
-                                  PlatformSettingsService settings, BrandProfileService brands, ApplicationEventPublisher events) {
+                                  PlatformSettingsService settings, BrandProfileService brands, CampaignCreatorStateMachine creatorMachine,
+                                  CampaignDisputeService campaignDisputes, ApplicationEventPublisher events) {
         this.payments = payments;
         this.splits = splits;
         this.campaignCreators = campaignCreators;
@@ -71,6 +76,8 @@ public class CampaignPaymentService {
         this.idempotency = idempotency;
         this.settings = settings;
         this.brands = brands;
+        this.creatorMachine = creatorMachine;
+        this.campaignDisputes = campaignDisputes;
         this.events = events;
     }
 
@@ -146,6 +153,42 @@ public class CampaignPaymentService {
             log.warn("Campaign {} is no longer MATCHING: refunding payment {}", campaignId, payment.getId());
             escrow.refundAllBecauseBookingIsNotPayable(payment.getId());
         }
+    }
+
+    // ------------------------------------------------------------------ retrait d'un créateur après l'activation
+
+    /**
+     * Retire un créateur de la campagne et rembourse sa part à la marque (administrateur). Règle : remboursement TOTAL, sans
+     * frais, commission de la plateforme comprise. Possible tant que la part est en séquestre (contenu FINAL pas encore
+     * approuvé) et sans litige ouvert (le litige se règle par sa propre décision). {@code Idempotency-Key} obligatoire.
+     */
+    @Transactional
+    public RefundView removeCreator(Actor admin, UUID campaignCreatorId, String reason, String idempotencyKey) {
+        if (!admin.isAdmin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Only an administrator refunds a creator's share");
+        }
+        return idempotency.execute(admin.userId(), "ugc.creator.refund", idempotencyKey, IdempotencyService.hashOf(campaignCreatorId, reason),
+                RefundView.class, () -> doRemove(admin, campaignCreatorId, reason, idempotencyKey));
+    }
+
+    private RefundView doRemove(Actor admin, UUID campaignCreatorId, String reason, String idempotencyKey) {
+        UgcCampaignService.Participation p = campaigns.participation(admin, campaignCreatorId, true);
+        CampaignCreator cc = p.creator();
+        if (p.campaign().getStatus() != CampaignStatus.ACTIVE && p.campaign().getStatus() != CampaignStatus.REVIEWING) {
+            throw new ConflictException("CAMPAIGN_NOT_ACTIVE", "A creator is removed from an active campaign (status " + p.campaign().getStatus() + ")");
+        }
+        if (cc.getStatus() != CreatorCampaignStatus.ACCEPTED) {
+            throw new ConflictException("NOTHING_IN_ESCROW", "This creator's share is no longer in escrow (status " + cc.getStatus() + ")");
+        }
+        if (campaignDisputes.isFrozen(campaignCreatorId)) {
+            throw new ConflictException("DISPUTE_OPEN", "A dispute is open on this share: resolve the dispute instead");
+        }
+        RefundView refund = escrow.refundCampaignCreatorShare(admin.userId(), p.campaign().getId(), cc.getCreatorId(), reason, idempotencyKey);
+        creatorMachine.transition(cc, CreatorCampaignStatus.REMOVED);
+        campaignCreators.flush();
+        campaigns.refreshProgress(p.campaign().getId());
+        events.publishEvent(new CampaignCreatorRemovedEvent(p.campaign().getId(), cc.getId(), cc.getCreatorId(), reason));
+        return refund;
     }
 
     // ------------------------------------------------------------------ GET /ugc/campaigns/{id}/payment

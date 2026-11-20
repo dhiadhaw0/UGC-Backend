@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import math
 
-from .schemas import CreatorFeatures, ScoreContext, ViewsResponse
+from typing import List
+
+from .schemas import CreatorFeatures, ScoreContext, ViewsBatchResponse, ViewsEstimate, ViewsResponse
 
 VIEWS_VERSION = "views-formula-v1"
 CATEGORY_MATCH, CATEGORY_MISMATCH = 1.1, 0.9
@@ -32,3 +34,12 @@ def predict_views(context: ScoreContext, creator: CreatorFeatures) -> ViewsRespo
     views = creator.avg_views * category_multiplier * TREND * reliability_index
     return ViewsResponse(views=_round(views), low=_round(views * (1 - INTERVAL)), high=_round(views * (1 + INTERVAL)),
                          model_version=VIEWS_VERSION)
+
+
+def predict_views_batch(context: ScoreContext, creators: List[CreatorFeatures]) -> ViewsBatchResponse:
+    """Une prévision par créateur, dans le même ordre : une seule requête pour toute une shortlist."""
+    estimates = []
+    for creator in creators:
+        p = predict_views(context, creator)
+        estimates.append(ViewsEstimate(id=creator.id, views=p.views, low=p.low, high=p.high))
+    return ViewsBatchResponse(views=estimates, model_version=VIEWS_VERSION)

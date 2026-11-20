@@ -20,6 +20,7 @@ import com.yougc.event.UgcEvents.CampaignPaymentRefundedEvent;
 import com.yougc.exception.ApiException;
 import com.yougc.exception.ConflictException;
 import com.yougc.exception.ResourceNotFoundException;
+import com.yougc.repository.DisputeRepository;
 import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.repository.RefundRepository;
@@ -70,6 +71,7 @@ public class EscrowService {
     private final PaymentStateMachine machine;
     private final BookingService bookings;
     private final UgcCampaignRepository campaigns;
+    private final DisputeRepository disputes;
     private final PlatformSettingsService settings;
     private final IdempotencyService idempotency;
     private final AuditService audit;
@@ -78,7 +80,8 @@ public class EscrowService {
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                          PayoutAccountService payouts, StripeGateway stripe, LedgerService ledger,
-                         PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, PlatformSettingsService settings,
+                         PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, DisputeRepository disputes,
+                         PlatformSettingsService settings,
                          IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock) {
         this.payments = payments;
         this.splits = splits;
@@ -89,6 +92,7 @@ public class EscrowService {
         this.machine = machine;
         this.bookings = bookings;
         this.campaigns = campaigns;
+        this.disputes = disputes;
         this.settings = settings;
         this.idempotency = idempotency;
         this.audit = audit;
@@ -150,6 +154,10 @@ public class EscrowService {
         CampaignStatus campaignStatus = campaigns.findById(campaignId).map(c -> c.getStatus()).orElse(CampaignStatus.CANCELLED);
         if (campaignStatus == CampaignStatus.CANCELLED) {
             throw new ConflictException("FUNDS_FROZEN", "Funds are frozen while the campaign is " + campaignStatus);
+        }
+        if (split.getCampaignCreatorId() != null
+                && disputes.existsByCampaignCreatorIdAndStatusIn(split.getCampaignCreatorId(), CampaignDisputeService.OPEN)) {
+            throw new ConflictException("FUNDS_FROZEN", "This creator's share is frozen by a dispute");
         }
         ReleaseResult result = transferSplit(payment, split, "campaign_" + campaignId, creatorId);
         events.publishEvent(new CampaignEscrowReleasedEvent(campaignId, payment.getId(), split.getCampaignCreatorId(),
@@ -322,6 +330,72 @@ public class EscrowService {
                 s.reduceTo(remaining);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ créateur de campagne : remboursement et litige
+
+    /** Ce qu'a produit le règlement de la part d'un créateur de campagne. */
+    public enum CreatorSettlement { NONE, REFUNDED, RELEASED }
+
+    /**
+     * Retire un créateur après l'activation : sa part encore en séquestre est remboursée à la marque EN TOTALITÉ, commission
+     * de la plateforme comprise (les frais de traitement Stripe restent à la plateforme). Réservé à l'administrateur ; la clé
+     * d'idempotence rend l'opération rejouable sans double remboursement.
+     */
+    @Transactional
+    public RefundView refundCampaignCreatorShare(UUID adminId, UUID campaignId, UUID creatorId, String reason, String idempotencyKey) {
+        UUID paymentId = payments.findActiveIdByUgcCampaignId(campaignId)
+                .orElseThrow(() -> new ConflictException("NO_PAYMENT", "This campaign has no payment"));
+        Payment payment = payments.findByIdForUpdate(paymentId).orElseThrow();
+        PaymentSplit split = splits.findByPaymentIdAndCreatorId(payment.getId(), creatorId)
+                .orElseThrow(() -> new ResourceNotFoundException("payment split of creator", creatorId));
+        if (split.getStatus() != SplitStatus.PENDING) {
+            throw new ConflictException("SPLIT_NOT_IN_ESCROW", "This share is " + split.getStatus() + ": only funds still in escrow can be refunded");
+        }
+        if (payment.getStatus() != PaymentStatus.ESCROWED && payment.getStatus() != PaymentStatus.PARTIALLY_RELEASED) {
+            throw new ConflictException("PAYMENT_NOT_REFUNDABLE", "Only funds still in escrow can be refunded (payment is " + payment.getStatus() + ")");
+        }
+        BigDecimal amount = split.getAmount();
+        Refund saved = applyRefund(payment, List.of(split), amount, amount, reason, adminId, "refund-" + split.getId() + "-" + idempotencyKey);
+        audit.record(adminId, "UGC_CREATOR_REFUNDED", "PaymentSplit", split.getId(),
+                Map.of("escrowBalance", amount.toPlainString()), Map.of("refunded", amount.toPlainString(), "reason", reason == null ? "" : reason));
+        return new RefundView(saved.getId(), saved.getAmount(), saved.getCurrency(), saved.getReason(), saved.getStatus(), saved.getCreatedAt());
+    }
+
+    /**
+     * Règle la part d'un créateur de campagne après un litige : BRAND = remboursement complet ; CREATOR = libération
+     * complète ; SPLIT = la marque récupère {@code brandSharePercent} % de la part, le reste est libéré (commission sur
+     * la part libérée seulement). Sans effet si la part n'est plus en séquestre (campagne annulée entre-temps).
+     */
+    @Transactional
+    public CreatorSettlement settleCampaignCreatorDispute(UUID disputeId, UUID campaignId, UUID creatorId, DisputeDecision decision,
+                                                          BigDecimal brandSharePercent, UUID adminId) {
+        UUID paymentId = payments.findActiveIdByUgcCampaignId(campaignId).orElse(null);
+        if (paymentId == null) {
+            return CreatorSettlement.NONE;
+        }
+        Payment payment = payments.findByIdForUpdate(paymentId).orElseThrow();
+        PaymentSplit split = splits.findByPaymentIdAndCreatorId(payment.getId(), creatorId).orElse(null);
+        if (split == null || split.getStatus() != SplitStatus.PENDING
+                || (payment.getStatus() != PaymentStatus.ESCROWED && payment.getStatus() != PaymentStatus.PARTIALLY_RELEASED)) {
+            return CreatorSettlement.NONE;
+        }
+        BigDecimal amount = split.getAmount();
+        BigDecimal refund = switch (decision) {
+            case BRAND -> amount;
+            case CREATOR -> BigDecimal.ZERO;
+            case SPLIT -> amount.multiply(brandSharePercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP).min(amount);
+        };
+        String key = "dispute-" + disputeId;
+        if (refund.signum() > 0) {
+            applyRefund(payment, List.of(split), amount, refund, "Dispute resolved (" + decision + ")"
+                    + (decision == DisputeDecision.SPLIT ? ": brand share " + brandSharePercent + " %" : ""), adminId, key);
+        }
+        if (refund.compareTo(amount) == 0) {
+            return CreatorSettlement.REFUNDED;
+        }
+        releaseCampaignCreator(campaignId, creatorId);
+        return CreatorSettlement.RELEASED;
     }
 
     // ------------------------------------------------------------------ annulation du booking

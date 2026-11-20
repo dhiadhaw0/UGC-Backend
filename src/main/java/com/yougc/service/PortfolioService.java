@@ -29,15 +29,17 @@ public class PortfolioService {
     private final StorageService storage;
     private final PlatformSettingsService settings;
     private final ProfileMapper mapper;
+    private final FileService fileService;
     private final Clock clock;
 
     public PortfolioService(PortfolioItemRepository items, CreatorProfileService profiles, StorageService storage,
-                            PlatformSettingsService settings, ProfileMapper mapper, Clock clock) {
+                            PlatformSettingsService settings, ProfileMapper mapper, FileService fileService, Clock clock) {
         this.items = items;
         this.profiles = profiles;
         this.storage = storage;
         this.settings = settings;
         this.mapper = mapper;
+        this.fileService = fileService;
         this.clock = clock;
     }
 
@@ -65,6 +67,8 @@ public class PortfolioService {
                         "No uploaded file found for this key; upload it with the pre-signed URL first"));
         MediaType type = storage.validate(object.contentType(), object.sizeBytes() == null ? 0 : object.sizeBytes());
 
+        fileService.register(userId, cmd.storageKey(), object.contentType(),
+                object.sizeBytes() == null ? 0 : object.sizeBytes(), com.yougc.enums.FilePurpose.PORTFOLIO);
         int position = cmd.position() != null ? cmd.position() : items.maxPosition(creatorId) + 1;
         CreatorPortfolioItem item = items.save(new CreatorPortfolioItem(creatorId, storage.publicUrl(cmd.storageKey()),
                 cmd.storageKey(), type, cmd.title(), cmd.description(), position));
@@ -78,6 +82,37 @@ public class PortfolioService {
         CreatorPortfolioItem item = items.findByIdAndCreatorId(itemId, creatorId)
                 .orElseThrow(() -> new ResourceNotFoundException("portfolio item", itemId));
         item.markDeleted(clock.instant());
+    }
+
+    /** Propriétaire (utilisateur) d'un élément de portfolio ; 404 s'il n'existe pas. */
+    @Transactional(readOnly = true)
+    public UUID userIdOfItem(UUID itemId) {
+        CreatorPortfolioItem item = items.findById(itemId).orElseThrow(() -> new ResourceNotFoundException("portfolio item", itemId));
+        return profiles.userIdOfCreator(item.getCreatorId());
+    }
+
+    /** Titres d'éléments de portfolio, pour la file de modération (une requête). */
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, String> titles(java.util.Collection<UUID> itemIds) {
+        java.util.Map<UUID, String> out = new java.util.HashMap<>();
+        if (!itemIds.isEmpty()) {
+            items.findAllById(itemIds).forEach(i -> out.put(i.getId(), i.getTitle() == null ? "[sans titre]" : i.getTitle()));
+        }
+        return out;
+    }
+
+    /** Retire un élément du profil (modération). @return l'utilisateur propriétaire, à prévenir */
+    @Transactional
+    public UUID removeByModeration(UUID itemId) {
+        CreatorPortfolioItem item = items.findById(itemId).orElseThrow(() -> new ResourceNotFoundException("portfolio item", itemId));
+        item.markDeleted(clock.instant());
+        return profiles.userIdOfCreator(item.getCreatorId());
+    }
+
+    /** Un élément de portfolio dont le fichier est infecté disparaît du profil (suppression logique). */
+    @Transactional
+    public void removeInfected(String storageKey) {
+        items.findByStorageKey(storageKey).ifPresent(item -> item.markDeleted(clock.instant()));
     }
 
     private void assertBelowLimit(UUID creatorId) {

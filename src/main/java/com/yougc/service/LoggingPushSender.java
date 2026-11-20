@@ -8,6 +8,7 @@ import java.util.Map;
 
 /** Push « à blanc » tant que FCM n'est pas configuré : le jeton n'est jamais journalisé en entier. */
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "yougc.fcm.enabled", havingValue = "false", matchIfMissing = true)
 public class LoggingPushSender implements PushSender {
 
     private static final Logger log = LoggerFactory.getLogger(LoggingPushSender.class);

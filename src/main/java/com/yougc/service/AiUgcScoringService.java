@@ -50,6 +50,7 @@ public class AiUgcScoringService implements UgcScoringService {
 
     private final RulesScoringService rules;
     private final AiScoringClient client;
+    private final AiViewsClient viewsClient;
     private final ScoreCache cache;
     private final AiPredictionLogger logger;
     private final AiFeatureFlag flag;
@@ -57,10 +58,11 @@ public class AiUgcScoringService implements UgcScoringService {
     private final ObjectMapper mapper;
     private final MeterRegistry metrics;
 
-    public AiUgcScoringService(RulesScoringService rules, AiScoringClient client, ScoreCache cache, AiPredictionLogger logger,
+    public AiUgcScoringService(RulesScoringService rules, AiScoringClient client, AiViewsClient viewsClient, ScoreCache cache, AiPredictionLogger logger,
                                AiFeatureFlag flag, AiProperties props, ObjectMapper mapper, MeterRegistry metrics) {
         this.rules = rules;
         this.client = client;
+        this.viewsClient = viewsClient;
         this.cache = cache;
         this.logger = logger;
         this.flag = flag;
@@ -128,6 +130,44 @@ public class AiUgcScoringService implements UgcScoringService {
         return everythingFromAi && aiVersion != null
                 ? new Outcome(List.of(results), SOURCE_AI, aiVersion)
                 : new Outcome(List.of(results), SOURCE_RULES, UgcBrandFit.FORMULA_VERSION);
+    }
+
+    /** Prévision de vues par lots de 200 ; un lot en échec est simplement absent du résultat (formule locale pour ses créateurs). */
+    @Override
+    public Map<UUID, Long> predictViews(UgcCampaign campaign, List<ScoringInput> inputs) {
+        Map<UUID, Long> out = new HashMap<>();
+        if (inputs.isEmpty() || !flag.enabled()) {
+            return out;
+        }
+        ScoreContext context = UgcFeatures.contextOf(campaign);
+        List<CreatorFeatures> features = inputs.stream().map(RulesScoringService::featuresOf).toList();
+        List<Entry> journal = new ArrayList<>();
+        for (int from = 0; from < features.size(); from += props.batchSize()) {
+            List<CreatorFeatures> batch = features.subList(from, Math.min(features.size(), from + props.batchSize()));
+            long started = System.nanoTime();
+            try {
+                var response = viewsClient.predict(context, batch);
+                int latency = (int) ((System.nanoTime() - started) / 1_000_000);
+                Map<String, CreatorFeatures> byId = batch.stream().collect(Collectors.toMap(CreatorFeatures::id, f -> f));
+                for (var estimate : response.views()) {
+                    out.put(UUID.fromString(estimate.id()), estimate.views());
+                    Map<String, Object> entryFeatures = new LinkedHashMap<>();
+                    entryFeatures.put("context", context);
+                    entryFeatures.put("creator", byId.get(estimate.id()));
+                    entryFeatures.put("views", estimate.views());
+                    entryFeatures.put("low", estimate.low());
+                    entryFeatures.put("high", estimate.high());
+                    journal.add(new Entry("VIEWS", SOURCE_AI, response.modelVersion(), campaign.getId(), UUID.fromString(estimate.id()),
+                            entryFeatures, null, latency));
+                }
+                metrics.counter("yougc.ai.views", "source", "ai").increment(batch.size());
+            } catch (AiUnavailableException | AiRejectedException | IllegalArgumentException e) {
+                log.warn("AI views prediction unavailable for {} creator(s) of campaign {}, using the formula: {}", batch.size(), campaign.getId(), e.getMessage());
+                metrics.counter("yougc.ai.views", "source", "rules").increment(batch.size());
+            }
+        }
+        logger.log(journal);
+        return out;
     }
 
     // ------------------------------------------------------------------ outils

@@ -205,9 +205,14 @@ public final class UgcDtos {
     public record UgcDeliverableRequest(@NotBlank @Size(max = 500) String storageKey, @NotNull DeliverableType type) {
     }
 
+    /** POST /admin/ugc/campaign-creators/{id}/refund : le motif est communiqué au créateur et inscrit dans l'audit. */
+    public record RemoveCreatorRequest(@NotBlank @Size(max = 1000) String reason) {
+    }
+
     public record UgcDeliverableView(UUID id, UUID campaignCreatorId, DeliverableType type, String fileUrl,
                                      MediaType mediaType, long sizeBytes, DeliverableStatus status, int revisionCount,
-                                     int maxRevisions, String reviewComment, Instant uploadedAt, Instant reviewedAt) {
+                                     int maxRevisions, String reviewComment, Instant uploadedAt, Instant reviewedAt,
+                                     com.yougc.enums.FileScanStatus scanStatus) {
     }
 
     // ------------------------------------------------------------------ analytics (M13)

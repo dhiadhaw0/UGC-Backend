@@ -52,6 +52,13 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      INSIGHTS_SYNC_ENABLED: ${INSIGHTS_SYNC_ENABLED:-false}
+      YOUTUBE_DATA_KEY: ${YOUTUBE_DATA_KEY:-}
+      FCM_ENABLED: ${FCM_ENABLED:-false}
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_SERVICE_ACCOUNT_BASE64: ${FCM_SERVICE_ACCOUNT_BASE64:-}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
       AI_SERVICE_URL: ${AI_SERVICE_URL:-}
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
       # Le proxy est la seule source fiable de X-Forwarded-For : réseau Docker interne.
@@ -60,6 +67,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      clamav:
         condition: service_healthy
     networks: [edge, internal]   # edge : sortie vers Stripe, S3, SMTP
     stop_grace_period: 40s
@@ -95,6 +104,25 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
     networks: [internal]
 
+  # Antivirus : aucun fichier n'est servi tant qu'il n'a pas été analysé. Le réseau interne n'a pas d'accès extérieur :
+  # les signatures sont mises à jour via le réseau edge.
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_StreamMaxLength: 600M
+      CLAMD_CONF_MaxFileSize: 600M
+      CLAMD_CONF_MaxScanSize: 600M
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+    networks: [edge, internal]
+
   ai-service:
     profiles: ["ai"]
     build: ./ai-service
@@ -113,6 +141,7 @@ networks:
     internal: true
 
 volumes:
+  clamav-data:
   postgres-data:
   redis-data:
   caddy-data:

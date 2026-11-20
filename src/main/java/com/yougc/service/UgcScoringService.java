@@ -34,4 +34,12 @@ public interface UgcScoringService {
     }
 
     Outcome scoreAll(UgcCampaign campaign, List<ScoringInput> inputs);
+
+    /**
+     * Vues prévues par le service IA, par identifiant de créateur. Vide quand l'IA est inactive ou en panne : l'appelant garde
+     * alors la formule locale (identique à celle du service tant qu'aucun modèle de régression n'est livré).
+     */
+    default java.util.Map<java.util.UUID, Long> predictViews(UgcCampaign campaign, List<ScoringInput> inputs) {
+        return java.util.Map.of();
+    }
 }

@@ -124,6 +124,49 @@
           }
         },
         {
+          "name": "Fichiers et statut d'analyse antivirus (filtre par statut : PENDING, CLEAN, INFECTED, ERROR) (GET /api/v1/admin/files)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/files",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "files"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "['string']",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Fichiers et statut d'analyse antivirus (filtre par statut : PENDING, CLEAN, INFECTED, ERROR)"
+          }
+        },
+        {
           "name": "Indicateurs : utilisateurs, bookings, paiements, séquestre, revenus de la plateforme, litiges ouverts (GET /api/v1/admin/dashboard)",
           "request": {
             "method": "GET",
@@ -430,6 +473,165 @@
           }
         },
         {
+          "name": "Rejette le signalement (DISMISS) ou retire le contenu (REMOVE_CONTENT, motif obligatoire) (POST /api/v1/admin/reports/{id}/resolve)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports/:id/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports",
+                ":id",
+                "resolve"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-0000-0000-000000000000"
+                }
+              ]
+            },
+            "description": "Rejette le signalement (DISMISS) ou retire le contenu (REMOVE_CONTENT, motif obligatoire)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"DISMISS\",\n  \"note\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Relance l'analyse d'un fichier dont l'analyse a échoué (ERROR → PENDING) (POST /api/v1/admin/files/{id}/rescan)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/files/:id/rescan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "files",
+                ":id",
+                "rescan"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-0000-0000-000000000000"
+                }
+              ]
+            },
+            "description": "Relance l'analyse d'un fichier dont l'analyse a échoué (ERROR → PENDING)"
+          }
+        },
+        {
+          "name": "Retire un créateur après l'activation et rembourse sa part à la marque (total, sans frais) — Idempotency-Key obligatoire (POST /api/v1/admin/ugc/campaign-creators/{id}/refund)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/ugc/campaign-creators/:id/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "ugc",
+                "campaign-creators",
+                ":id",
+                "refund"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-0000-0000-000000000000"
+                }
+              ]
+            },
+            "description": "Retire un créateur après l'activation et rembourse sa part à la marque (total, sans frais) — Idempotency-Key obligatoire",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Signalements (filtre par statut : OPEN, ACTIONED, DISMISSED), avec un aperçu du contenu signalé (GET /api/v1/admin/reports)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "['string']",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Signalements (filtre par statut : OPEN, ACTIONED, DISMISSED), avec un aperçu du contenu signalé"
+          }
+        },
+        {
           "name": "Tranche le litige : BRAND (remboursement), CREATOR (libération) ou SPLIT (partage en %) — audité (POST /api/v1/admin/disputes/{id}/resolve)",
           "request": {
             "method": "POST",
@@ -521,6 +723,49 @@
       "name": "analytics",
       "item": [
         {
+          "name": "Enregistre (ou remplace) le jeton obtenu avec le SDK du réseau : il est chiffré et jamais renvoyé (PUT /api/v1/creators/me/social-connections/{platform})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/creators/me/social-connections/:platform",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "creators",
+                "me",
+                "social-connections",
+                ":platform"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "platform",
+                  "value": "INSTAGRAM"
+                }
+              ]
+            },
+            "description": "Enregistre (ou remplace) le jeton obtenu avec le SDK du réseau : il est chiffré et jamais renvoyé",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresInSeconds\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Historique des instantanés d'un contenu (le plus ancien d'abord) (GET /api/v1/ugc/campaign-creators/{id}/insights)",
           "request": {
             "method": "GET",
@@ -579,6 +824,29 @@
           }
         },
         {
+          "name": "Mes connexions aux réseaux (état seulement, jamais de jeton) (GET /api/v1/creators/me/social-connections)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/creators/me/social-connections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "creators",
+                "me",
+                "social-connections"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Mes connexions aux réseaux (état seulement, jamais de jeton)"
+          }
+        },
+        {
           "name": "Rapport de campagne à télécharger : format=pdf ou format=csv (GET /api/v1/ugc/campaigns/{id}/report)",
           "request": {
             "method": "GET",
@@ -611,6 +879,35 @@
               ]
             },
             "description": "Rapport de campagne à télécharger : format=pdf ou format=csv"
+          }
+        },
+        {
+          "name": "Révoque la connexion : le jeton est supprimé et les statistiques ne sont plus lues automatiquement (DELETE /api/v1/creators/me/social-connections/{platform})",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/creators/me/social-connections/:platform",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "creators",
+                "me",
+                "social-connections",
+                ":platform"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "platform",
+                  "value": "INSTAGRAM"
+                }
+              ]
+            },
+            "description": "Révoque la connexion : le jeton est supprimé et les statistiques ne sont plus lues automatiquement"
           }
         },
         {
@@ -1652,7 +1949,7 @@
             "description": "Envoie un message TEXT ou FILE (diffusé en temps réel aux abonnés du WebSocket)",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"messageType\": \"TEXT\",\n  \"content\": \"string\",\n  \"fileUrl\": \"string\"\n}",
+              "raw": "{\n  \"messageType\": \"TEXT\",\n  \"content\": \"string\",\n  \"storageKey\": \"string\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1724,6 +2021,49 @@
               "variable": []
             },
             "description": "Mes conversations, avec dernier message et nombre de messages non lus"
+          }
+        },
+        {
+          "name": "URL pré-signée pour téléverser une pièce jointe (puis envoyer un message FILE avec la storageKey) (POST /api/v1/conversations/{id}/uploads/presign)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/conversations/:id/uploads/presign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "conversations",
+                ":id",
+                "uploads",
+                "presign"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-0000-0000-000000000000"
+                }
+              ]
+            },
+            "description": "URL pré-signée pour téléverser une pièce jointe (puis envoyer un message FILE avec la storageKey)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contentType\": \"string\",\n  \"sizeBytes\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]
@@ -2480,6 +2820,68 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"phone\": \"string\",\n  \"avatarUrl\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "moderation",
+      "item": [
+        {
+          "name": "Mes signalements et leur état (GET /api/v1/reports/mine)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "mine"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Mes signalements et leur état"
+          }
+        },
+        {
+          "name": "Signale un message de mes conversations ou un élément de portfolio (POST /api/v1/reports)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Signale un message de mes conversations ou un élément de portfolio",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"MESSAGE\",\n  \"targetId\": \"00000000-0000-0000-0000-000000000000\",\n  \"reason\": \"SPAM\",\n  \"details\": \"string\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3921,6 +4323,49 @@
               "variable": []
             },
             "description": "Mon profil UGC (réseau, audience, tarif, scores calculés par la plateforme)"
+          }
+        },
+        {
+          "name": "Ouvre un litige sur la part d'un créateur (marque de la campagne ou créateur concerné) : cette part est gelée (POST /api/v1/ugc/campaign-creators/{id}/disputes)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ugc/campaign-creators/:id/disputes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ugc",
+                "campaign-creators",
+                ":id",
+                "disputes"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-0000-0000-000000000000"
+                }
+              ]
+            },
+            "description": "Ouvre un litige sur la part d'un créateur (marque de la campagne ou créateur concerné) : cette part est gelée",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {

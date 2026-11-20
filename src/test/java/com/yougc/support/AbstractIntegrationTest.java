@@ -53,7 +53,8 @@ public abstract class AbstractIntegrationTest {
 
     /** Faux Stripe : toutes les requêtes sortantes de StripeGateway arrivent ici. */
     protected static final WireMockServer WIREMOCK =
-            new WireMockServer(WireMockConfiguration.options().dynamicPort().extensions(new StripeResponseTransformer(), new AiScoreTransformer()));
+            new WireMockServer(WireMockConfiguration.options().dynamicPort().extensions(new StripeResponseTransformer(), new AiScoreTransformer(),
+                    new AiViewsTransformer(), new AiOptimizeTransformer()));
 
     static {
         WIREMOCK.start();
