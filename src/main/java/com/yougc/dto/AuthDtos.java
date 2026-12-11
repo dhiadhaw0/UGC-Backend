@@ -2,6 +2,8 @@ package com.yougc.dto;
 
 import com.yougc.enums.CreativeRole;
 import com.yougc.enums.UserType;
+import com.yougc.util.PhoneRules;
+import com.yougc.util.SupportedLocales;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,10 +28,11 @@ public final class AuthDtos {
             @NotNull UserType userType,
             @Size(max = 100) String firstName,
             @Size(max = 100) String lastName,
-            @Size(max = 30) @Pattern(regexp = "^[+0-9 ().-]*$", message = "must be a valid phone number") String phone,
+            @Size(max = 30) @Pattern(regexp = PhoneRules.REGEX, message = PhoneRules.MESSAGE) String phone,
             @Size(max = 200) String companyName,
             @Size(max = 100) String displayName,
-            CreativeRole primaryRole) {
+            CreativeRole primaryRole,
+            @Pattern(regexp = SupportedLocales.PATTERN, message = SupportedLocales.PATTERN_MESSAGE) String locale) {
     }
 
     public record RegisterResponse(UUID userId, String email, UserType userType, boolean emailVerificationRequired) {

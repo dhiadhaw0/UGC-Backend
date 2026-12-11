@@ -26,7 +26,7 @@ public class SuggestedTeamMember extends BaseEntity {
     @Column(name = "role", nullable = false, updatable = false)
     private CreativeRole role;
 
-    @Column(name = "rate", nullable = false, precision = 12, scale = 2)
+    @Column(name = "rate", nullable = false, precision = 12, scale = 3)
     private BigDecimal rate;
 
     protected SuggestedTeamMember() {

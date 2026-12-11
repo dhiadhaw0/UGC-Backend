@@ -2,6 +2,7 @@ package com.yougc.entity;
 
 import com.yougc.enums.BudgetTier;
 import com.yougc.enums.CreativeRole;
+import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,15 +28,15 @@ public class RateRange extends BaseEntity {
     @Column(name = "budget_tier", nullable = false)
     private BudgetTier budgetTier;
 
-    @Column(name = "min_rate", nullable = false, precision = 12, scale = 2)
+    @Column(name = "min_rate", nullable = false, precision = 12, scale = 3)
     private BigDecimal minRate;
 
-    @Column(name = "max_rate", nullable = false, precision = 12, scale = 2)
+    @Column(name = "max_rate", nullable = false, precision = 12, scale = 3)
     private BigDecimal maxRate;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     protected RateRange() {
         // JPA

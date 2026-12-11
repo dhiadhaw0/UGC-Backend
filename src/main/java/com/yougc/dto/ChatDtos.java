@@ -43,7 +43,7 @@ public final class ChatDtos {
 
     /** {@code bookingId} ou {@code ugcCampaignId} : exactement un des deux est renseigné. */
     public record ConversationView(UUID id, UUID bookingId, UUID ugcCampaignId, MessageView lastMessage, long unreadCount,
-                                   Instant createdAt) {
+                                   Instant createdAt, UUID quoteId) {
     }
 
     /** Événement diffusé sur /topic/conversations/{id} : un nouveau message, un accusé de lecture ou une mise à jour. */

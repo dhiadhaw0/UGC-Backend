@@ -71,6 +71,17 @@ class CampaignDisputeIT extends AbstractUgcTest {
         assertThat(creatorStatus(p0.campaignCreatorId())).isEqualTo("ACCEPTED");
         approveContent(f.brand(), content1).andExpect(status().isOk()); // les autres créateurs continuent
         assertThat(creatorStatus(p1.campaignCreatorId())).isEqualTo("PAID");
+        // gains d'un créateur de campagne : sa part est libérée, celle du créateur en litige reste en séquestre
+        JsonNode paid = body(getJson("/api/v1/creators/me/earnings", p1.account().accessToken()).andExpect(status().isOk()));
+        JsonNode paidItem = paid.get("items").get("content").get(0);
+        assertThat(paidItem.get("source").asText()).isEqualTo("CAMPAIGN");
+        assertThat(paidItem.get("campaignId").asText()).isEqualTo(f.id());
+        assertThat(paidItem.get("campaignName").asText()).isNotBlank();
+        assertThat(paidItem.get("status").asText()).isEqualTo("RELEASED");
+        assertThat(paid.get("totals").get(0).get("released").decimalValue()).isGreaterThan(BigDecimal.ZERO);
+        JsonNode frozen = body(getJson("/api/v1/creators/me/earnings", p0.account().accessToken()).andExpect(status().isOk()));
+        assertThat(frozen.get("totals").get(0).get("inEscrow").decimalValue()).isGreaterThan(BigDecimal.ZERO);
+        assertThat(frozen.get("totals").get(0).get("released").decimalValue()).isEqualByComparingTo("0");
         // la marque peut toujours demander une révision pendant le litige
         reviseContent(f.brand(), content0, "Merci de reprendre le plan 2").andExpect(status().isOk());
     }
@@ -86,8 +97,23 @@ class CampaignDisputeIT extends AbstractUgcTest {
         open(adminAccount(), p0, "Admin").andExpect(status().isForbidden());
         postJson("/api/v1/ugc/campaign-creators/" + p0.campaignCreatorId() + "/disputes", f.brand().accessToken(), Map.of()).andExpect(status().isBadRequest());
 
-        opened(p0.account(), p0); // le créateur concerné peut ouvrir
+        String disputeId = opened(p0.account(), p0); // le créateur concerné peut ouvrir
         open(f.brand(), p0, "Doublon").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_ALREADY_OPEN"));
+
+        // lecture : la marque et le créateur concerné relisent le litige ; un autre créateur, une autre marque : 404
+        for (Account party : new Account[]{f.brand(), p0.account(), adminAccount()}) {
+            getJson("/api/v1/ugc/campaign-creators/" + p0.campaignCreatorId() + "/disputes", party.accessToken())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(disputeId))
+                    .andExpect(jsonPath("$[0].status").value("OPEN"));
+        }
+        getJson("/api/v1/ugc/campaign-creators/" + p0.campaignCreatorId() + "/disputes", f.participants().get(2).account().accessToken())
+                .andExpect(status().isNotFound());
+        getJson("/api/v1/ugc/campaign-creators/" + p0.campaignCreatorId() + "/disputes", registerBrand("Autre marque 2").accessToken())
+                .andExpect(status().isNotFound());
+        getJson("/api/v1/ugc/campaign-creators/" + p1.campaignCreatorId() + "/disputes", f.brand().accessToken())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
 
         // un créateur déjà payé n'a plus de fonds en séquestre
         approveContent(f.brand(), deliver(p1, "FINAL")).andExpect(status().isOk());

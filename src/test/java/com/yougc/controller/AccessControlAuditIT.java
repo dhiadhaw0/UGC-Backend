@@ -79,6 +79,10 @@ class AccessControlAuditIT extends AbstractApiTest {
             Map.entry("GET /api/v1/bookings/{bookingId}/payment", "marque, membre (sa part) ou admin"),
             Map.entry("GET /api/v1/bookings/{bookingId}/deliveries", "BookingService.requireAccess"),
             Map.entry("POST /api/v1/bookings/{bookingId}/reviews", "participant d'un booking COMPLETED"),
+            Map.entry("GET /api/v1/ugc/offers/{id}", "le créateur invité (404 sinon, ou si l'offre n'est pas envoyée)"),
+            Map.entry("GET /api/v1/bookings/{bookingId}/reviews", "BookingService.requireAccess + avis écrits ou reçus par l'appelant"),
+            Map.entry("GET /api/v1/bookings/{bookingId}/disputes", "BookingService.requireAccess + créateur de l'équipe"),
+            Map.entry("GET /api/v1/ugc/campaign-creators/{id}/disputes", "la marque de la campagne, le créateur concerné ou l'admin (404 sinon)"),
             Map.entry("POST /api/v1/bookings/{bookingId}/disputes", "participant du booking"),
             Map.entry("GET /api/v1/conversations", "participant"),
             Map.entry("GET /api/v1/conversations/{id}/messages", "participant"),
@@ -97,7 +101,15 @@ class AccessControlAuditIT extends AbstractApiTest {
             Map.entry("GET /api/v1/ugc/campaign-creators/{id}/shipping", "UgcCampaignService.participation (adresse : créateur et marque)"),
             Map.entry("PUT /api/v1/ugc/campaign-creators/{id}/shipping", "UgcCampaignService.participation (admin refusé)"),
             Map.entry("POST /api/v1/ugc/campaign-creators/{id}/insights", "UgcCampaignService.participation (admin refusé)"),
-            Map.entry("GET /api/v1/ugc/campaign-creators/{id}/insights", "UgcCampaignService.participation"));
+            Map.entry("GET /api/v1/ugc/campaign-creators/{id}/insights", "UgcCampaignService.participation"),
+            // place de marché : le service contrôle le propriétaire (404 sinon)
+            Map.entry("GET /api/v1/jobs/{id}", "marque propriétaire, créateur (mission ouverte ou déjà candidat) ou admin (404 sinon)"),
+            Map.entry("GET /api/v1/gigs", "services publiés de créateurs vérifiés"),
+            Map.entry("GET /api/v1/gigs/{id}", "service publié, sinon son auteur ou l'admin (404 sinon)"),
+            Map.entry("GET /api/v1/quotes", "devis de l'appelant (marque ou créateur ; admin : 403 dans le service)"),
+            Map.entry("GET /api/v1/quotes/{id}", "la marque ou le créateur du devis (404 sinon)"),
+            Map.entry("GET /api/v1/creators/{creatorId}/agency", "profil public d'une agence (sans pourcentages)"),
+            Map.entry("POST /api/v1/quotes/{id}/decline", "la marque ou le créateur du devis (404 sinon ; admin : 403 dans le service)"));
 
     @Autowired
     @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")

@@ -66,6 +66,25 @@ class DeliveryFlowIT extends AbstractDeliveryTest {
         assertThat(paymentStatus(paymentId)).isEqualTo("PARTIALLY_RELEASED");
         assertThat(ledgerBalance(paymentId, "CREATOR")).isEqualByComparingTo("425");
         assertThat(ledgerBalance(paymentId, "PLATFORM")).isEqualByComparingTo("75");
+
+        // gains : la vidéaste a reçu 500 € - 75 € ; l'audio est encore en séquestre (300 €, commission non fixée)
+        JsonNode videoEarnings = body(getJson("/api/v1/creators/me/earnings", s.videographer.accessToken()).andExpect(status().isOk()));
+        assertThat(videoEarnings.get("totals")).hasSize(1);
+        JsonNode videoTotal = videoEarnings.get("totals").get(0);
+        assertThat(videoTotal.get("currency").asText()).isEqualTo("EUR");
+        assertThat(videoTotal.get("released").decimalValue()).isEqualByComparingTo("425");
+        assertThat(videoTotal.get("platformFees").decimalValue()).isEqualByComparingTo("75");
+        assertThat(videoTotal.get("inEscrow").decimalValue()).isEqualByComparingTo("0");
+        JsonNode videoItem = videoEarnings.get("items").get("content").get(0);
+        assertThat(videoItem.get("source").asText()).isEqualTo("BOOKING");
+        assertThat(videoItem.get("status").asText()).isEqualTo("RELEASED");
+        assertThat(videoItem.get("netAmount").decimalValue()).isEqualByComparingTo("425");
+        JsonNode audioTotal = body(getJson("/api/v1/creators/me/earnings", s.audio.accessToken()).andExpect(status().isOk()))
+                .get("totals").get(0);
+        assertThat(audioTotal.get("inEscrow").decimalValue()).isEqualByComparingTo("300");
+        assertThat(audioTotal.get("released").decimalValue()).isEqualByComparingTo("0");
+        // une marque n'a pas de gains
+        getJson("/api/v1/creators/me/earnings", s.brand.accessToken()).andExpect(status().isForbidden());
         for (JsonNode d : deliveries(s.brand, s.bookingId)) {
             if (d.get("id").asText().equals(videoDelivery)) {
                 assertThat(d.get("files")).hasSize(2);
@@ -83,6 +102,11 @@ class DeliveryFlowIT extends AbstractDeliveryTest {
         assertThat(ledgerBalance(paymentId, "CREATOR")).isEqualByComparingTo("680");
         assertThat(ledgerBalance(paymentId, "PLATFORM")).isEqualByComparingTo("120");
         assertThat(ledgerImbalance(paymentId)).isEqualByComparingTo("0");
+        JsonNode audioFinal = body(getJson("/api/v1/creators/me/earnings", s.audio.accessToken()).andExpect(status().isOk()))
+                .get("totals").get(0);
+        assertThat(audioFinal.get("released").decimalValue()).isEqualByComparingTo("255");
+        assertThat(audioFinal.get("platformFees").decimalValue()).isEqualByComparingTo("45");
+        assertThat(audioFinal.get("inEscrow").decimalValue()).isEqualByComparingTo("0");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM booking_status_history WHERE booking_id = ? AND to_status = 'COMPLETED'",
                 Integer.class, bookingUuid)).isEqualTo(1);
 
@@ -105,11 +129,33 @@ class DeliveryFlowIT extends AbstractDeliveryTest {
         postJson("/api/v1/bookings/" + s.bookingId + "/reviews", s.brand.accessToken(),
                 Map.of("creatorId", s.audioSpareId.toString(), "rating", 5)).andExpect(status().isNotFound()); // pas dans l'équipe
 
+        // lecture : chacun voit les avis qu'il a écrits ou reçus, jamais ceux des autres sur un tiers
+        getJson("/api/v1/bookings/" + s.bookingId + "/reviews", s.brand.accessToken()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3)); // 2 écrits + 1 reçu
+        getJson("/api/v1/bookings/" + s.bookingId + "/reviews", s.videographer.accessToken()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2)) // 1 reçu de la marque + 1 écrit
+                .andExpect(jsonPath("$[?(@.rating==4 && @.comment=='Brief clair')]").exists());
+        getJson("/api/v1/bookings/" + s.bookingId + "/reviews", s.audio.accessToken()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)); // seulement celui reçu de la marque
+        getJson("/api/v1/bookings/" + s.bookingId + "/reviews", adminAccount().accessToken()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3));
+        getJson("/api/v1/bookings/" + s.bookingId + "/reviews", registerBrand("Stranger").accessToken())
+                .andExpect(status().isNotFound());
+
         assertThat(jdbc.queryForObject("SELECT rating_avg FROM creators WHERE id = ?", java.math.BigDecimal.class, s.videographerId))
                 .isEqualByComparingTo("5.00");
         assertThat(jdbc.queryForObject("SELECT rating_count FROM creators WHERE id = ?", Integer.class, s.videographerId)).isEqualTo(1);
         assertThat(countOf(notificationTypes(s.videographer), "REVIEW_RECEIVED")).isEqualTo(1);
         assertThat(countOf(notificationTypes(s.brand), "REVIEW_RECEIVED")).isEqualTo(1);
+    }
+
+    @Test
+    void aCreatorWhoseBookingIsNotPaidYetHasNoEarnings() throws Exception {
+        Scenario s = scenario(); // réservation créée et acceptée, rien n'est encore payé
+        JsonNode earnings = body(getJson("/api/v1/creators/me/earnings", s.videographer.accessToken()).andExpect(status().isOk()));
+        assertThat(earnings.get("totals")).isEmpty();
+        assertThat(earnings.get("items").get("content")).isEmpty();
+        assertThat(earnings.get("items").get("totalElements").asInt()).isZero();
     }
 
     @Test

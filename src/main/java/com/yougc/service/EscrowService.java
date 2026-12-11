@@ -5,7 +5,9 @@ import com.yougc.dto.PaymentDtos.RefundView;
 import com.yougc.entity.Payment;
 import com.yougc.entity.PaymentSplit;
 import com.yougc.entity.Refund;
+import com.yougc.entity.BookingMemberPayoutShare;
 import com.yougc.entity.CreatorPayoutAccount;
+import com.yougc.entity.SplitPayout;
 import com.yougc.enums.BookingStatus;
 import com.yougc.enums.CampaignStatus;
 import com.yougc.enums.DisputeDecision;
@@ -20,14 +22,20 @@ import com.yougc.event.UgcEvents.CampaignPaymentRefundedEvent;
 import com.yougc.exception.ApiException;
 import com.yougc.exception.ConflictException;
 import com.yougc.exception.ResourceNotFoundException;
+import com.yougc.repository.BookingMemberPayoutShareRepository;
 import com.yougc.repository.DisputeRepository;
 import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.repository.RefundRepository;
+import com.yougc.repository.SplitPayoutRepository;
 import com.yougc.repository.UgcCampaignRepository;
 import com.yougc.service.StripeGateway.RefundData;
 import com.yougc.service.StripeGateway.TransferData;
 import com.yougc.util.Cents;
+import com.yougc.util.Currencies;
+import com.yougc.util.ShareAllocator;
+import com.yougc.util.ShareAllocator.Allocation;
+import com.yougc.util.ShareAllocator.Share;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -77,12 +85,15 @@ public class EscrowService {
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final BookingMemberPayoutShareRepository frozenShares;
+    private final SplitPayoutRepository splitPayouts;
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                          PayoutAccountService payouts, StripeGateway stripe, LedgerService ledger,
                          PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, DisputeRepository disputes,
                          PlatformSettingsService settings,
-                         IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock) {
+                         IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock,
+                         BookingMemberPayoutShareRepository frozenShares, SplitPayoutRepository splitPayouts) {
         this.payments = payments;
         this.splits = splits;
         this.refunds = refunds;
@@ -98,6 +109,8 @@ public class EscrowService {
         this.audit = audit;
         this.events = events;
         this.clock = clock;
+        this.frozenShares = frozenShares;
+        this.splitPayouts = splitPayouts;
     }
 
     // ------------------------------------------------------------------ libération
@@ -170,16 +183,20 @@ public class EscrowService {
      * ESCROW → CREATOR et ESCROW → PLATFORM, statuts. Les contrôles d'état sont faits par l'appelant, paiement verrouillé.
      */
     private ReleaseResult transferSplit(Payment payment, PaymentSplit split, String description, UUID creatorId) {
+        List<BookingMemberPayoutShare> frozen = split.getBookingMemberId() == null
+                ? List.of() : frozenShares.findByBookingMemberId(split.getBookingMemberId());
+        if (!frozen.isEmpty()) {
+            return transferSharedSplit(payment, split, description, creatorId, frozen);
+        }
         CreatorPayoutAccount account = payouts.accountOf(creatorId).filter(CreatorPayoutAccount::isPayoutsEnabled)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
                         "The creator has not finished the payout onboarding; funds stay in escrow"));
 
-        BigDecimal fee = split.getAmount().multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal fee = platformFeeOn(split.getAmount(), payment.getCurrency());
         BigDecimal net = split.getAmount().subtract(fee);
         String transferId = null;
         if (net.signum() > 0) {
-            TransferData transfer = stripe.createTransfer(Cents.of(net), payment.getCurrency(), account.getStripeAccountId(),
+            TransferData transfer = stripe.createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(), account.getStripeAccountId(),
                     description,
                     Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
                             "creator_id", creatorId.toString()),
@@ -191,8 +208,64 @@ public class EscrowService {
             ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.PLATFORM, fee, "Platform commission");
         }
         split.markReleased(fee, transferId, clock.instant());
-        splits.flush();
+        boolean allReleased = finishRelease(payment);
+        return new ReleaseResult(true, split.getId(), net, fee, transferId, allReleased);
+    }
 
+    /**
+     * Part d'une agence : le montant est réparti entre les membres selon les pourcentages figés à la réservation
+     * (reliquat d'arrondi au propriétaire). Chaque membre est payé seul sur son propre compte, avec sa propre commission
+     * calculée sur sa part, et son propre transfert Stripe (clé d'idempotence {@code release-<part>-<membre>} : rejouer
+     * après une panne ne crée jamais un 2e transfert). Tout est vérifié AVANT le premier transfert : si un membre n'a pas
+     * de compte prêt, rien ne part et les fonds restent en séquestre.
+     */
+    private ReleaseResult transferSharedSplit(Payment payment, PaymentSplit split, String description, UUID ownerId,
+                                              List<BookingMemberPayoutShare> frozen) {
+        List<Allocation> allocations = ShareAllocator.allocate(split.getAmount(), ownerId,
+                frozen.stream().map(f -> new Share(f.getCreatorId(), f.getShareBps())).toList(),
+                Currencies.decimals(payment.getCurrency()));
+        Map<UUID, CreatorPayoutAccount> accounts = new java.util.HashMap<>();
+        for (Allocation a : allocations) {
+            accounts.put(a.creatorId(), payouts.accountOf(a.creatorId()).filter(CreatorPayoutAccount::isPayoutsEnabled)
+                    .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
+                            "A member of the agency has not finished the payout onboarding; funds stay in escrow")));
+        }
+        BigDecimal totalFee = BigDecimal.ZERO;
+        BigDecimal totalNet = BigDecimal.ZERO;
+        String firstTransferId = null;
+        for (Allocation a : allocations) {
+            BigDecimal fee = platformFeeOn(a.gross(), payment.getCurrency());
+            BigDecimal net = a.gross().subtract(fee);
+            String transferId = null;
+            if (net.signum() > 0) {
+                transferId = stripe.createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(),
+                        accounts.get(a.creatorId()).getStripeAccountId(), description,
+                        Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
+                                "creator_id", a.creatorId().toString()),
+                        "release-" + split.getId() + "-" + a.creatorId()).id();
+                ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.CREATOR, net, "Release to creator " + a.creatorId());
+                firstTransferId = firstTransferId == null ? transferId : firstTransferId;
+            }
+            splitPayouts.save(new SplitPayout(split.getId(), a.creatorId(), a.gross(), fee, transferId));
+            totalFee = totalFee.add(fee);
+            totalNet = totalNet.add(net);
+        }
+        if (totalFee.signum() > 0) {
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.PLATFORM, totalFee, "Platform commission");
+        }
+        split.markReleased(totalFee, firstTransferId, clock.instant());
+        boolean allReleased = finishRelease(payment);
+        return new ReleaseResult(true, split.getId(), totalNet, totalFee, firstTransferId, allReleased);
+    }
+
+    private BigDecimal platformFeeOn(BigDecimal amount, String currency) {
+        return amount.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
+                .divide(BigDecimal.valueOf(100), Currencies.decimals(currency), RoundingMode.HALF_UP);
+    }
+
+    /** Fin commune d'une libération : état du paiement, équilibre du grand livre. Renvoie « tout est libéré ». */
+    private boolean finishRelease(Payment payment) {
+        splits.flush();
         boolean allReleased = splits.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).stream()
                 .noneMatch(s -> s.getStatus() == SplitStatus.PENDING);
         if (allReleased) {
@@ -202,7 +275,7 @@ public class EscrowService {
         }
         payments.flush();
         ledger.assertBalanced(payment.getId());
-        return new ReleaseResult(true, split.getId(), net, fee, transferId, allReleased);
+        return allReleased;
     }
 
     // ------------------------------------------------------------------ remboursement (admin)
@@ -229,7 +302,7 @@ public class EscrowService {
         if (balance.signum() == 0) {
             throw new ConflictException("NOTHING_TO_REFUND", "No funds remain in escrow");
         }
-        BigDecimal amount = requested != null ? requested.setScale(2, RoundingMode.UNNECESSARY) : balance;
+        BigDecimal amount = requested != null ? Currencies.require(requested, payment.getCurrency()) : balance;
         if (amount.compareTo(balance) > 0) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_EXCEEDS_BALANCE",
                     "The refund (" + amount + ") exceeds the funds still in escrow (" + balance + ")");
@@ -248,7 +321,7 @@ public class EscrowService {
      */
     private Refund applyRefund(Payment payment, List<PaymentSplit> pending, BigDecimal balance, BigDecimal amount,
                                String reason, UUID requestedBy, String stripeKey) {
-        RefundData stripeRefund = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(amount),
+        RefundData stripeRefund = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(amount, payment.getCurrency()),
                 Map.of("payment_id", payment.getId().toString()), stripeKey);
         RefundStatus status = refundStatus(stripeRefund);
         if (status == RefundStatus.FAILED) {
@@ -262,7 +335,7 @@ public class EscrowService {
         if (full) {
             pending.forEach(PaymentSplit::markRefunded);
         } else {
-            reduceProportionally(pending, amount, balance);
+            reduceProportionally(pending, amount, balance, payment.getCurrency());
         }
         splits.flush();
         if (sum(pendingSplits(payment)).signum() == 0) {
@@ -298,7 +371,7 @@ public class EscrowService {
             case SPLIT -> {
                 List<PaymentSplit> pending = pendingSplits(payment);
                 BigDecimal balance = sum(pending);
-                BigDecimal refund = balance.multiply(brandSharePercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                BigDecimal refund = balance.multiply(brandSharePercent).divide(BigDecimal.valueOf(100), Currencies.decimals(payment.getCurrency()), RoundingMode.HALF_UP);
                 if (refund.signum() > 0 && balance.signum() > 0) {
                     applyRefund(payment, pending, balance, refund, "Dispute split: brand share " + brandSharePercent + " %",
                             adminId, "dispute-" + disputeId);
@@ -315,13 +388,14 @@ public class EscrowService {
     }
 
     /** Remboursement partiel : chaque part encore en séquestre diminue au prorata (le dernier absorbe l'arrondi). */
-    private static void reduceProportionally(List<PaymentSplit> pending, BigDecimal refund, BigDecimal balance) {
+    private static void reduceProportionally(List<PaymentSplit> pending, BigDecimal refund, BigDecimal balance,
+                                             String currency) {
         BigDecimal allocated = BigDecimal.ZERO;
         for (int i = 0; i < pending.size(); i++) {
             PaymentSplit s = pending.get(i);
             BigDecimal share = i == pending.size() - 1
                     ? refund.subtract(allocated)
-                    : refund.multiply(s.getAmount()).divide(balance, 2, RoundingMode.DOWN);
+                    : refund.multiply(s.getAmount()).divide(balance, Currencies.decimals(currency), RoundingMode.DOWN);
             allocated = allocated.add(share);
             BigDecimal remaining = s.getAmount().subtract(share);
             if (remaining.signum() == 0) {
@@ -384,7 +458,7 @@ public class EscrowService {
         BigDecimal refund = switch (decision) {
             case BRAND -> amount;
             case CREATOR -> BigDecimal.ZERO;
-            case SPLIT -> amount.multiply(brandSharePercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP).min(amount);
+            case SPLIT -> amount.multiply(brandSharePercent).divide(BigDecimal.valueOf(100), Currencies.decimals(payment.getCurrency()), RoundingMode.HALF_UP).min(amount);
         };
         String key = "dispute-" + disputeId;
         if (refund.signum() > 0) {
@@ -435,10 +509,10 @@ public class EscrowService {
     private void refundRemaining(Payment payment, BigDecimal feePercent, String reason) {
         List<PaymentSplit> pending = pendingSplits(payment);
         BigDecimal balance = sum(pending);
-        BigDecimal fee = balance.multiply(feePercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal fee = balance.multiply(feePercent).divide(BigDecimal.valueOf(100), Currencies.decimals(payment.getCurrency()), RoundingMode.HALF_UP);
         BigDecimal refundAmount = balance.subtract(fee);
         if (refundAmount.signum() > 0) {
-            RefundData r = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(refundAmount),
+            RefundData r = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(refundAmount, payment.getCurrency()),
                     Map.of("payment_id", payment.getId().toString(), "reason", reason), "cancel-refund-" + payment.getId());
             if (refundStatus(r) == RefundStatus.FAILED) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_FAILED", "The payment provider could not refund this payment");

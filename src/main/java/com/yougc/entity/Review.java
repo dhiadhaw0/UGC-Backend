@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.SQLRestriction;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -26,6 +27,12 @@ public class Review extends BaseEntity {
 
     @Column(name = "comment", updatable = false)
     private String comment;
+
+    @Column(name = "reply")
+    private String reply;
+
+    @Column(name = "replied_at")
+    private Instant repliedAt;
 
     protected Review() {
         // JPA
@@ -57,5 +64,19 @@ public class Review extends BaseEntity {
 
     public String getComment() {
         return comment;
+    }
+
+    public String getReply() {
+        return reply;
+    }
+
+    public Instant getRepliedAt() {
+        return repliedAt;
+    }
+
+    /** Une seule réponse, définitive : l'appelant vérifie {@code getReply() == null}. */
+    public void reply(String text, Instant now) {
+        this.reply = text;
+        this.repliedAt = now;
     }
 }

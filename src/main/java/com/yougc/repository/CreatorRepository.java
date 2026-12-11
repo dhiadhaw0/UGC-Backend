@@ -16,6 +16,8 @@ public interface CreatorRepository extends JpaRepository<Creator, UUID>, JpaSpec
 
     Optional<Creator> findByUserId(UUID userId);
 
+    java.util.List<Creator> findByUserIdIn(java.util.Collection<UUID> userIds);
+
     @Query("select count(c) > 0 from Creator c where lower(c.username) = lower(:username)")
     boolean existsByUsernameIgnoreCase(@Param("username") String username);
 

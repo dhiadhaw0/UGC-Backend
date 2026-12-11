@@ -21,7 +21,7 @@ public class Refund extends BaseEntity {
     @Column(name = "payment_id", nullable = false, updatable = false)
     private UUID paymentId;
 
-    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 2)
+    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 3)
     private BigDecimal amount;
 
     @JdbcTypeCode(SqlTypes.CHAR)

@@ -29,4 +29,27 @@ class CentsTest {
             assertThat(Cents.toAmount(Cents.of(new BigDecimal(amount)))).isEqualByComparingTo(amount);
         }
     }
+
+    @Test
+    void theDinarIsConvertedToMillimesAndTheEuroToCents() {
+        assertThat(Cents.of(new BigDecimal("12.345"), "TND")).isEqualTo(12_345);
+        assertThat(Cents.of(new BigDecimal("12.34"), "TND")).isEqualTo(12_340);
+        assertThat(Cents.of(new BigDecimal("12.34"), "EUR")).isEqualTo(1_234);
+        assertThat(Cents.of(new BigDecimal("0.001"), "TND")).isEqualTo(1);
+        assertThat(Cents.of(new BigDecimal("12.340"), "EUR")).as("zéro final : pas une décimale de plus").isEqualTo(1_234);
+    }
+
+    @Test
+    void aThirdDecimalOnAnEuroAmountIsAnErrorNotARounding() {
+        assertThatThrownBy(() -> Cents.of(new BigDecimal("12.345"), "EUR")).isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> Cents.of(new BigDecimal("12.3456"), "TND")).isInstanceOf(ArithmeticException.class);
+    }
+
+    @Test
+    void minorUnitsRoundTripPerCurrency() {
+        for (String amount : new String[]{"0.001", "0.999", "19.995", "12345678.900"}) {
+            assertThat(Cents.toAmount(Cents.of(new BigDecimal(amount), "TND"), "TND")).isEqualByComparingTo(amount);
+        }
+        assertThat(Cents.toAmount(1_234L, "EUR")).isEqualByComparingTo("12.34");
+    }
 }

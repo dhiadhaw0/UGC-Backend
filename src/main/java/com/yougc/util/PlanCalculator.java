@@ -43,7 +43,7 @@ public final class PlanCalculator {
         } else {
             n = clamp(BigDecimal.valueOf(reach).divide(BigDecimal.valueOf(avgViews), 0, RoundingMode.CEILING));
         }
-        BigDecimal totalBudget = budget != null ? budget : avgPrice.multiply(BigDecimal.valueOf(n)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal totalBudget = budget != null ? budget : avgPrice.multiply(BigDecimal.valueOf(n)).setScale(Currencies.platformDecimals(), RoundingMode.HALF_UP);
         long totalReach = reach != null ? reach : Math.multiplyExact(avgViews, (long) n);
         return new Plan(n, totalBudget, totalReach);
     }

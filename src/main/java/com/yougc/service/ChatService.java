@@ -124,6 +124,29 @@ public class ChatService {
                 "Campagne activée : la conversation de l'équipe est ouverte. / Campaign active: the team conversation is open.");
     }
 
+    /** Conversation de négociation d'un devis (idempotent) : la marque et le créateur, avant toute réservation. */
+    @Transactional
+    public UUID openQuoteConversation(UUID quoteId, UUID brandUserId, UUID creatorUserId) {
+        Conversation existing = conversations.findByQuoteId(quoteId).orElse(null);
+        if (existing != null) {
+            return existing.getId();
+        }
+        Conversation conversation = conversations.saveAndFlush(Conversation.forQuote(quoteId));
+        join(conversation, new LinkedHashSet<>(List.of(brandUserId, creatorUserId)),
+                "Demande de devis : discutez ici du besoin et du prix. / Quote request: discuss the need and the price here.");
+        return conversation.getId();
+    }
+
+    @Transactional(readOnly = true)
+    public UUID conversationOfQuote(UUID quoteId) {
+        return conversations.findByQuoteId(quoteId).map(Conversation::getId).orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public UUID quoteOfConversation(UUID conversationId) {
+        return conversations.findById(conversationId).map(Conversation::getQuoteId).orElse(null);
+    }
+
     /** Un créateur retiré de la campagne quitte la conversation de l'équipe (il ne lit plus ce qui s'y dit). */
     @Transactional
     public void leaveCampaignConversation(UUID campaignId, UUID userId) {
@@ -149,7 +172,7 @@ public class ChatService {
             MessageView last = messages.findFirstByConversationIdOrderByCreatedAtDescIdDesc(c.getId())
                     .map(m -> toView(m, names, scansOf(List.of(m)))).orElse(null);
             return new ConversationView(c.getId(), c.getBookingId(), c.getUgcCampaignId(), last,
-                    messages.countUnread(c.getId(), userId, since), c.getCreatedAt());
+                    messages.countUnread(c.getId(), userId, since), c.getCreatedAt(), c.getQuoteId());
         }).toList();
     }
 

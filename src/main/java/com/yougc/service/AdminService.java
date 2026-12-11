@@ -17,6 +17,7 @@ import com.yougc.mapper.CatalogMapper;
 import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.repository.RateRangeRepository;
+import com.yougc.util.Currencies;
 import com.yougc.util.PageRequests;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -98,9 +99,9 @@ public class AdminService {
             RateRange range = rateRanges.findByRoleAndBudgetTier(u.role(), u.budgetTier()).orElse(null);
             Map<String, Object> before = range == null ? null : bounds(range.getMinRate(), range.getMaxRate());
             if (range == null) {
-                range = rateRanges.save(new RateRange(u.role(), u.budgetTier(), u.minRate(), u.maxRate()));
+                range = rateRanges.save(new RateRange(u.role(), u.budgetTier(), Currencies.checkedAmount(u.minRate(), Currencies.PLATFORM), Currencies.checkedAmount(u.maxRate(), Currencies.PLATFORM)));
             } else {
-                range.updateBounds(u.minRate(), u.maxRate());
+                range.updateBounds(Currencies.checkedAmount(u.minRate(), Currencies.PLATFORM), Currencies.checkedAmount(u.maxRate(), Currencies.PLATFORM));
             }
             rateRanges.flush();
             audit.record(adminId, "RATE_RANGE_UPDATED", "RateRange", range.getId(), before, bounds(u.minRate(), u.maxRate()));
@@ -131,7 +132,7 @@ public class AdminService {
     }
 
     private BigDecimal money(String sql) {
-        return jdbc.sql(sql).query(BigDecimal.class).single().setScale(2, java.math.RoundingMode.HALF_UP);
+        return jdbc.sql(sql).query(BigDecimal.class).single().setScale(Currencies.platformDecimals(), java.math.RoundingMode.HALF_UP);
     }
 
     private Map<String, Long> countBy(String sql) {

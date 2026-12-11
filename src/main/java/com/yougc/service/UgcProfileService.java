@@ -9,6 +9,7 @@ import com.yougc.exception.ApiException;
 import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.repository.CreatorRepository;
 import com.yougc.repository.UgcCreatorProfileRepository;
+import com.yougc.util.Currencies;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,7 +73,7 @@ public class UgcProfileService {
         CreatorTier tier = tierOf(cmd.avgViews());
         profile.update(cmd.handle().trim(), cmd.platform(), tier, cmd.avgViews(), cmd.engagementRate(),
                 cmd.postingFrequency() == null ? BigDecimal.ZERO : cmd.postingFrequency(),
-                copy(cmd.audienceGeo()), copy(cmd.audienceAge()), copy(cmd.audienceGender()), cmd.pricePerVideo(),
+                copy(cmd.audienceGeo()), copy(cmd.audienceAge()), copy(cmd.audienceGender()), Currencies.checkedAmount(cmd.pricePerVideo(), Currencies.PLATFORM),
                 Boolean.TRUE.equals(cmd.acceptsGifted()), cmd.acceptsPaid() == null || cmd.acceptsPaid(), clock.instant());
         profile = profiles.saveAndFlush(profile);
         creator.applyTier(tier);

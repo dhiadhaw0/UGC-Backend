@@ -39,7 +39,7 @@ public final class Commands {
             @Size(max = 50) Map<String, Object> targetGeo,
             @Size(max = 50) Map<String, Object> targetAge,
             @Size(max = 50) Map<String, Object> targetGender,
-            @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal defaultBudget,
+            @PositiveOrZero @Digits(integer = 10, fraction = 3) BigDecimal defaultBudget,
             @Pattern(regexp = "^[A-Za-z]{3}$", message = "must be a 3-letter ISO currency code") String currency) {
     }
 
@@ -53,8 +53,8 @@ public final class Commands {
             @Size(max = 200) String location,
             @Pattern(regexp = "^([A-Za-z]{2})?$", message = "must be a 2-letter ISO country code") String country,
             BudgetTier budgetTier,
-            @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal rateMin,
-            @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal rateMax,
+            @PositiveOrZero @Digits(integer = 10, fraction = 3) BigDecimal rateMin,
+            @PositiveOrZero @Digits(integer = 10, fraction = 3) BigDecimal rateMax,
             @Pattern(regexp = "^[A-Za-z]{3}$", message = "must be a 3-letter ISO currency code") String currency,
             @NotNull Boolean available,
             @Size(max = 500) @Pattern(regexp = HTTP_URL, message = "must be an http(s) URL") String portfolioUrl,

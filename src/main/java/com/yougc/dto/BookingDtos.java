@@ -1,6 +1,7 @@
 package com.yougc.dto;
 
 import com.yougc.enums.BookingMode;
+import com.yougc.enums.BookingSource;
 import com.yougc.enums.BookingStatus;
 import com.yougc.enums.CreativeRole;
 import com.yougc.enums.MemberInviteStatus;
@@ -35,12 +36,13 @@ public final class BookingDtos {
     public record BookingView(UUID id, UUID briefId, UUID brandId, UUID suggestedTeamId, UUID campaignProposalId,
                               BookingMode bookingMode, BookingStatus status, BigDecimal totalCost, String currency,
                               BigDecimal platformFee, LocalDate shootDate, String shootLocation,
-                              List<BookingMemberView> members, List<CreativeRole> unfilledRoles, Instant createdAt) {
+                              List<BookingMemberView> members, List<CreativeRole> unfilledRoles, Instant createdAt,
+                              String title, Integer deliveryDays, BookingSource sourceType) {
     }
 
     public record BookingSummaryView(UUID id, UUID briefId, BookingStatus status, BigDecimal totalCost,
                                      String currency, LocalDate shootDate, String shootLocation, int memberCount,
-                                     Instant createdAt) {
+                                     Instant createdAt, String title, BookingSource sourceType) {
     }
 
     public record StatusHistoryView(BookingStatus fromStatus, BookingStatus toStatus, UUID changedBy, String reason,

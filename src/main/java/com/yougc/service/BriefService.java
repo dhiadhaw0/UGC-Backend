@@ -13,6 +13,7 @@ import com.yougc.exception.RuleViolationException;
 import com.yougc.exception.RuleViolationException.Violation;
 import com.yougc.mapper.BriefMapper;
 import com.yougc.repository.BriefRepository;
+import com.yougc.util.Currencies;
 import com.yougc.util.PageRequests;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -113,7 +114,7 @@ public class BriefService {
 
     private static void merge(Brief brief, BriefRequest r) {
         brief.mergeAnswers(r.productionTypeId(), r.objective(), r.style(), r.location(), r.timelineStart(),
-                r.timelineEnd(), r.budgetTier(), r.budgetAmount(), r.campaignSize(), r.bookingMode());
+                r.timelineEnd(), r.budgetTier(), Currencies.checkedAmount(r.budgetAmount(), Currencies.PLATFORM), r.campaignSize(), r.bookingMode());
     }
 
     private static void failIfInvalid(List<Violation> violations, String code, String message) {

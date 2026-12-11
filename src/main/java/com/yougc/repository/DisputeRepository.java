@@ -18,6 +18,10 @@ public interface DisputeRepository extends JpaRepository<Dispute, UUID> {
 
     boolean existsByBookingIdAndStatusIn(UUID bookingId, Collection<DisputeStatus> statuses);
 
+    java.util.List<Dispute> findByBookingIdOrderByCreatedAtDesc(UUID bookingId);
+
+    java.util.List<Dispute> findByCampaignCreatorIdOrderByCreatedAtDesc(UUID campaignCreatorId);
+
     boolean existsByCampaignCreatorIdAndStatusIn(UUID campaignCreatorId, Collection<DisputeStatus> statuses);
 
     Page<Dispute> findByStatusIn(Collection<DisputeStatus> statuses, Pageable pageable);

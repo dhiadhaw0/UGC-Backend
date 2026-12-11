@@ -28,6 +28,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     Optional<Booking> findByCampaignProposalId(UUID campaignProposalId);
 
+    Optional<Booking> findBySourceTypeAndSourceId(com.yougc.enums.BookingSource sourceType, UUID sourceId);
+
     Page<Booking> findByBrandId(UUID brandId, Pageable pageable);
 
     Page<Booking> findByBrandIdAndStatus(UUID brandId, BookingStatus status, Pageable pageable);

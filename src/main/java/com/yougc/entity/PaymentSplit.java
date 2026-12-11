@@ -31,10 +31,10 @@ public class PaymentSplit extends VersionedEntity {
     @Column(name = "campaign_creator_id", updatable = false)
     private UUID campaignCreatorId;
 
-    @Column(name = "amount", nullable = false, precision = 12, scale = 2)
+    @Column(name = "amount", nullable = false, precision = 12, scale = 3)
     private BigDecimal amount;
 
-    @Column(name = "platform_fee", nullable = false, precision = 12, scale = 2)
+    @Column(name = "platform_fee", nullable = false, precision = 12, scale = 3)
     private BigDecimal platformFee = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)

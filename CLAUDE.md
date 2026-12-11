@@ -63,12 +63,18 @@ d'environnement dans `.env.example` (`ConfigurationAuditTest`), toute clé étra
 tout `@Scheduled` un `@SchedulerLock` (`SchedulerLockTest`). Tout fichier envoyé par un utilisateur est enregistré par
 `FileService.register` (analyse antivirus) et n'est servi que `CLEAN` (URL pré-signée) ; toute validation qui libère de l'argent passe
 par `FileService.requireClean`. Les appels sortants (Stripe, IA, FCM, réseaux sociaux) sont testés contre WireMock et re-vérifient
-leurs réponses ; la migration suivante est `V18` (V13 à V17 : fichiers, modération et chat de campagne, litiges de campagne, journal IA,
-connexions sociales). Exploitation : `docs/RUNBOOK.md`, alertes : `ops/`.
+leurs réponses ; la migration suivante est `V19` (V13 à V18 : fichiers, modération et chat de campagne, litiges de campagne, journal IA,
+connexions sociales, langue arabe). Exploitation : `docs/RUNBOOK.md`, alertes : `ops/`.
 
 - Swagger UI : <http://localhost:8080/swagger-ui.html> · OpenAPI : `/v3/api-docs` · Health : `/api/v1/health`
 - MinIO console : <http://localhost:9001> · MailHog : <http://localhost:8025>
 - Profils : `local` (défaut), `test` (Testcontainers), `prod` (tout vient de l'environnement).
+
+## Marché tunisien (acquis)
+- Langues des e-mails et notifications : `fr`, `en`, `ar` (`SupportedLocales`, `NotificationTemplates`, `AuthEmailTemplates`) ; l'inscription accepte `locale`. L'arabe est de l'arabe standard à **faire relire par un locuteur natif**.
+- Téléphone : international libre, mais `+216`/`00216` exige exactement 8 chiffres (`PhoneRules`).
+- **`TND` n'est PAS géré** : `Cents.of` suppose 2 décimales, le dinar en a 3, les colonnes sont `NUMERIC(12,2)`. L'expression `^[A-Za-z]{3}$` accepte pourtant n'importe quelle devise : une marque qui saisirait `TND` ou `JPY` fausserait les montants Stripe. À restreindre (liste blanche à 2 décimales) ou à refondre — décision sur l'argent, non prise.
+- Lectures ajoutées : `GET /creators/me/earnings` (`EarningsService`, paiements encaissés seulement), `GET /bookings/{id}/reviews|disputes`, `GET /ugc/campaign-creators/{id}/disputes`, `GET /ugc/offers/{id}`. **Nommer chaque méthode de contrôleur de façon unique** : le client Dart généré numérote les doublons (`list1`, `list2`…).
 
 ## Méthode de travail
 - Travail phase par phase (voir sections 12-13 de la spec). Au début de chaque phase : plan de 10 lignes max.

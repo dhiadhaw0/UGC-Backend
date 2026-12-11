@@ -1,6 +1,7 @@
 package com.yougc.entity;
 
 import com.yougc.enums.PaymentStatus;
+import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -30,15 +31,15 @@ public class Payment extends VersionedEntity {
     @Column(name = "brand_id", nullable = false, updatable = false)
     private UUID brandId;
 
-    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 2)
+    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 3)
     private BigDecimal amount;
 
-    @Column(name = "platform_fee", nullable = false, precision = 12, scale = 2)
+    @Column(name = "platform_fee", nullable = false, precision = 12, scale = 3)
     private BigDecimal platformFee;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, updatable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)

@@ -95,10 +95,12 @@ public class NotificationListener {
         }
         UUID bookingId = chat.bookingOfConversation(e.conversationId());
         UUID campaignId = chat.campaignOfConversation(e.conversationId());
+        UUID quoteId = chat.quoteOfConversation(e.conversationId());
         String preview = chat.preview(e.messageId());
         chat.otherParticipants(e.conversationId(), e.senderId()).forEach(u -> notifications.notify(u, NotificationType.NEW_MESSAGE,
                 preview, Map.of("conversationId", e.conversationId().toString(), "bookingId", bookingId == null ? "" : bookingId.toString(),
-                        "campaignId", campaignId == null ? "" : campaignId.toString())));
+                        "campaignId", campaignId == null ? "" : campaignId.toString(),
+                        "quoteId", quoteId == null ? "" : quoteId.toString())));
     }
 
     @EventListener

@@ -15,6 +15,7 @@ import com.yougc.enums.UserType;
 import com.yougc.exception.ApiException;
 import com.yougc.dto.CredentialCheck;
 import com.yougc.dto.UserView;
+import com.yougc.util.SupportedLocales;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,7 +53,8 @@ public class AuthService {
     }
 
     public record RegisterCommand(String email, String password, UserType userType, String firstName, String lastName,
-                                  String phone, String companyName, String displayName, CreativeRole primaryRole) {
+                                  String phone, String companyName, String displayName, CreativeRole primaryRole,
+                                  String locale) {
     }
 
     public record Session(JwtService.AccessToken accessToken, RefreshTokenService.IssuedToken refreshToken,
@@ -72,6 +74,9 @@ public class AuthService {
         }
         UserView user = users.register(cmd.email(), cmd.password(), cmd.userType(),
                 cmd.firstName(), cmd.lastName(), cmd.phone());
+        if (cmd.locale() != null) {
+            users.changeLocale(user.id(), SupportedLocales.of(cmd.locale()));
+        }
         events.publishEvent(new UserRegisteredEvent(user.id(), user.userType(),
                 cmd.companyName() == null ? null : cmd.companyName().trim(),
                 cmd.displayName() == null ? null : cmd.displayName().trim(),
@@ -138,7 +143,8 @@ public class AuthService {
                 .filter(u -> u.status() == AccountStatus.ACTIVE)
                 .ifPresentOrElse(u -> {
                     String raw = oneTimeTokens.issue(u.id(), AuthTokenType.PASSWORD_RESET, PASSWORD_RESET_TTL);
-                    events.publishEvent(new PasswordResetRequestedEvent(u.id(), u.email(), u.firstName(), raw));
+                    events.publishEvent(new PasswordResetRequestedEvent(u.id(), u.email(), u.firstName(), raw,
+                            users.localeOf(u.id())));
                 }, () -> log.debug("Password reset requested for an unknown e-mail"));
     }
 
@@ -156,7 +162,8 @@ public class AuthService {
 
     private void sendEmailVerification(UserView user) {
         String raw = oneTimeTokens.issue(user.id(), AuthTokenType.EMAIL_VERIFY, EMAIL_VERIFY_TTL);
-        events.publishEvent(new EmailVerificationRequestedEvent(user.id(), user.email(), user.firstName(), raw));
+        events.publishEvent(new EmailVerificationRequestedEvent(user.id(), user.email(), user.firstName(), raw,
+                users.localeOf(user.id())));
     }
 
     private static ApiException badRequest(String message) {

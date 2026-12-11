@@ -44,7 +44,7 @@ public class LedgerEntry {
     @Column(name = "direction", nullable = false, updatable = false)
     private LedgerDirection direction;
 
-    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 2)
+    @Column(name = "amount", nullable = false, updatable = false, precision = 12, scale = 3)
     private BigDecimal amount;
 
     @JdbcTypeCode(SqlTypes.CHAR)

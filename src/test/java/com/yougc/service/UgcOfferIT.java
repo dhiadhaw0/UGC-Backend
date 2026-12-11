@@ -111,8 +111,14 @@ class UgcOfferIT extends AbstractUgcTest {
         assertThat(countOf(notificationTypes(s.brand()), "UGC_OFFER_DECLINED")).isEqualTo(1);
         Account replacementAccount = accountOfCreator(close);
         getJson("/api/v1/ugc/offers", replacementAccount.accessToken()).andExpect(jsonPath("$.content.length()").value(0));
+        getJson("/api/v1/ugc/offers/" + replacementId, replacementAccount.accessToken()).andExpect(status().isNotFound()); // pas encore envoyée
         assertThat(offerService.dispatchQueued()).isEqualTo(1);
         getJson("/api/v1/ugc/offers", replacementAccount.accessToken()).andExpect(jsonPath("$.content.length()").value(1));
+        // une offre se relit seule ; ni une autre créatrice, ni une marque, ne peuvent la lire
+        getJson("/api/v1/ugc/offers/" + replacementId, replacementAccount.accessToken()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.campaignCreatorId").value(replacementId)).andExpect(jsonPath("$.status").value("PENDING"));
+        getJson("/api/v1/ugc/offers/" + replacementId, decliner.accessToken()).andExpect(status().isNotFound());
+        getJson("/api/v1/ugc/offers/" + replacementId, s.brand().accessToken()).andExpect(status().isForbidden());
         assertThat(countOf(notificationTypes(replacementAccount), "UGC_OFFER")).isEqualTo(1);
         respond(replacementAccount, replacementId, true).andExpect(status().isOk());
 

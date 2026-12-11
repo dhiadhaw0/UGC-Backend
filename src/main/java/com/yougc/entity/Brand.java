@@ -1,5 +1,6 @@
 package com.yougc.entity;
 
+import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -48,12 +49,12 @@ public class Brand extends BaseEntity {
     @Column(name = "target_gender", columnDefinition = "jsonb")
     private Map<String, Object> targetGender;
 
-    @Column(name = "default_budget", precision = 12, scale = 2)
+    @Column(name = "default_budget", precision = 12, scale = 3)
     private BigDecimal defaultBudget;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     protected Brand() {
         // JPA

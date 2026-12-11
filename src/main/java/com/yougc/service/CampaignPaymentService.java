@@ -23,6 +23,7 @@ import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.service.StripeGateway.PaymentIntentData;
 import com.yougc.util.Cents;
+import com.yougc.util.Currencies;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -116,9 +117,9 @@ public class CampaignPaymentService {
         campaigns.withdrawOffers(campaignId); // l'équipe est figée : plus personne ne peut accepter
         BigDecimal amount = accepted.stream().map(CampaignCreator::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal fee = amount.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(100), Currencies.decimals(campaign.getCurrency()), RoundingMode.HALF_UP);
         Payment payment = payments.saveAndFlush(Payment.forCampaign(campaignId, brands.brandIdOf(actor.userId()), amount, fee, campaign.getCurrency()));
-        PaymentIntentData pi = stripe.createPaymentIntent(Cents.of(amount), payment.getCurrency(), "campaign_" + campaignId,
+        PaymentIntentData pi = stripe.createPaymentIntent(Cents.of(amount, payment.getCurrency()), payment.getCurrency(), "campaign_" + campaignId,
                 Map.of("campaign_id", campaignId.toString(), "payment_id", payment.getId().toString()), "pay-" + payment.getId());
         payment.attachPaymentIntent(pi.id());
         payments.flush();

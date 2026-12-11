@@ -31,7 +31,7 @@ public class CampaignCreator extends VersionedEntity {
     @Column(name = "status", nullable = false)
     private CreatorCampaignStatus status = CreatorCampaignStatus.PENDING;
 
-    @Column(name = "price", nullable = false, updatable = false, precision = 12, scale = 2)
+    @Column(name = "price", nullable = false, updatable = false, precision = 12, scale = 3)
     private BigDecimal price;
 
     @Column(name = "estimated_views", nullable = false)

@@ -3,6 +3,7 @@ package com.yougc.entity;
 import com.yougc.enums.BudgetTier;
 import com.yougc.enums.ProposalSource;
 import com.yougc.enums.ProposalStatus;
+import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -30,12 +31,12 @@ public class SuggestedTeam extends BaseEntity {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "total_cost", nullable = false, precision = 12, scale = 2)
+    @Column(name = "total_cost", nullable = false, precision = 12, scale = 3)
     private BigDecimal totalCost;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "budget_tier")

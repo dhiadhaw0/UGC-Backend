@@ -110,7 +110,7 @@ public class PaymentService {
         }
         Payment payment = payments.saveAndFlush(new Payment(bookingId, info.brandId(), info.totalCost(),
                 info.platformFee(), info.currency()));
-        PaymentIntentData pi = stripe.createPaymentIntent(Cents.of(payment.getAmount()), payment.getCurrency(),
+        PaymentIntentData pi = stripe.createPaymentIntent(Cents.of(payment.getAmount(), payment.getCurrency()), payment.getCurrency(),
                 "booking_" + bookingId,
                 Map.of("booking_id", bookingId.toString(), "payment_id", payment.getId().toString()),
                 "pay-" + payment.getId());
@@ -141,11 +141,11 @@ public class PaymentService {
             log.info("Ignoring payment_intent.succeeded for payment {} already in status {}", payment.getId(), payment.getStatus());
             return;
         }
-        if (Cents.of(payment.getAmount()) != amountReceivedCents) {
+        if (Cents.of(payment.getAmount(), payment.getCurrency()) != amountReceivedCents) {
             // Ne jamais mettre en séquestre un montant différent de celui attendu : on échoue pour que Stripe réessaie
             // et que l'équipe soit alertée (erreur 5xx journalisée).
             throw new IllegalStateException("Amount mismatch for payment " + payment.getId() + ": expected "
-                    + Cents.of(payment.getAmount()) + " cents, received " + amountReceivedCents);
+                    + Cents.of(payment.getAmount(), payment.getCurrency()) + " minor units, received " + amountReceivedCents);
         }
         machine.transition(payment, PaymentStatus.ESCROWED);
         payment.markPaid(clock.instant());

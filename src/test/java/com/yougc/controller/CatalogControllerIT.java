@@ -102,7 +102,7 @@ class CatalogControllerIT extends AbstractApiTest {
         Account brand = registerBrand("Acme");
 
         JsonNode all = body(getJson("/api/v1/rate-ranges", brand.accessToken()).andExpect(status().isOk()));
-        assertThat(all).hasSize(33); // 11 rôles × 3 paliers
+        assertThat(all).hasSize(com.yougc.enums.CreativeRole.values().length * 3); // chaque métier × 3 paliers
         for (JsonNode r : all) {
             assertThat(r.get("maxRate").decimalValue()).isGreaterThanOrEqualTo(r.get("minRate").decimalValue());
         }
@@ -115,7 +115,7 @@ class CatalogControllerIT extends AbstractApiTest {
                 .andExpect(jsonPath("$[0].maxRate").value(700.0))
                 .andExpect(jsonPath("$[0].currency").value("EUR"));
         getJson("/api/v1/rate-ranges?budgetTier=PREMIUM", brand.accessToken())
-                .andExpect(jsonPath("$.length()").value(11));
+                .andExpect(jsonPath("$.length()").value(19));
     }
 
     @Test
@@ -124,7 +124,8 @@ class CatalogControllerIT extends AbstractApiTest {
         JsonNode all = body(getJson("/api/v1/rate-ranges", brand.accessToken()));
 
         for (String role : new String[]{"PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO",
-                "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO"}) {
+                "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER",
+                "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE"}) {
             double budgetMax = 0, standardMin = 0, standardMax = 0, premiumMin = 0;
             for (JsonNode r : all) {
                 if (!r.get("role").asText().equals(role)) {

@@ -5,6 +5,7 @@ import com.yougc.dto.Commands.CreatorSearchCriteria;
 import com.yougc.dto.Commands.CreatorUpdate;
 import com.yougc.dto.Commands.PortfolioItemCreate;
 import com.yougc.dto.Commands.PresignRequest;
+import com.yougc.dto.EarningsDtos.EarningsView;
 import com.yougc.dto.PageResponse;
 import com.yougc.dto.Views.AvailabilityView;
 import com.yougc.dto.Views.CreatorSummaryView;
@@ -14,6 +15,7 @@ import com.yougc.security.CurrentUser;
 import com.yougc.service.AvailabilityService;
 import com.yougc.service.CreatorProfileService;
 import com.yougc.service.CreatorSearchService;
+import com.yougc.service.EarningsService;
 import com.yougc.service.PortfolioService;
 import com.yougc.service.StorageService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,13 +47,22 @@ public class CreatorController {
     private final CreatorSearchService search;
     private final PortfolioService portfolio;
     private final AvailabilityService availability;
+    private final EarningsService earnings;
 
     public CreatorController(CreatorProfileService profiles, CreatorSearchService search,
-                             PortfolioService portfolio, AvailabilityService availability) {
+                             PortfolioService portfolio, AvailabilityService availability, EarningsService earnings) {
         this.profiles = profiles;
         this.search = search;
         this.portfolio = portfolio;
         this.availability = availability;
+        this.earnings = earnings;
+    }
+
+    @GetMapping("/me/earnings")
+    @PreAuthorize("hasRole('CREATOR')")
+    @Operation(summary = "Gains du créateur connecté : totaux par devise (séquestre, versé, commission, remboursé) et liste paginée de ses parts")
+    public EarningsView myEarnings(@ParameterObject Pageable pageable) {
+        return earnings.earningsOf(CurrentUser.id(), pageable);
     }
 
     @GetMapping

@@ -7,7 +7,7 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.util.UUID;
 
-/** Conversation de groupe d'un booking, ouverte à la confirmation. */
+/** Conversation de groupe d'un booking (ouverte à la confirmation), d'une campagne UGC ou d'un devis. */
 @Entity
 @Table(name = "conversations")
 @SQLRestriction("deleted_at is null")
@@ -19,6 +19,10 @@ public class Conversation extends BaseEntity {
 
     @Column(name = "ugc_campaign_id", updatable = false)
     private UUID ugcCampaignId;
+
+    /** Conversation de négociation d'un devis, ouverte avant toute réservation. */
+    @Column(name = "quote_id", updatable = false)
+    private UUID quoteId;
 
     protected Conversation() {
         // JPA
@@ -32,6 +36,16 @@ public class Conversation extends BaseEntity {
         Conversation c = new Conversation();
         c.ugcCampaignId = ugcCampaignId;
         return c;
+    }
+
+    public static Conversation forQuote(UUID quoteId) {
+        Conversation c = new Conversation();
+        c.quoteId = quoteId;
+        return c;
+    }
+
+    public UUID getQuoteId() {
+        return quoteId;
     }
 
     public UUID getBookingId() {

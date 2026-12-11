@@ -76,6 +76,12 @@ class NotificationControllerIT extends AbstractDeliveryTest {
         JsonNode latest = body(getJson("/api/v1/notifications", s.audio.accessToken())).get("content").get(0);
         assertThat(latest.get("title").asText()).isEqualTo("New offer");
         putJson("/api/v1/notifications/preferences", s.audio.accessToken(), Map.of("locale", "de")).andExpect(status().isBadRequest());
+
+        putJson("/api/v1/notifications/preferences", s.audio.accessToken(), Map.of("locale", "ar")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.locale").value("ar"));
+        notifications.notify(s.audio.userId(), com.yougc.enums.NotificationType.BOOKING_INVITATION, "", Map.of());
+        JsonNode arabic = body(getJson("/api/v1/notifications", s.audio.accessToken())).get("content").get(0);
+        assertThat(arabic.get("title").asText()).isEqualTo("عرض جديد");
     }
 
     @Test

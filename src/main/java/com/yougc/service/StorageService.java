@@ -38,7 +38,11 @@ public class StorageService {
     static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
     static final Set<String> VIDEO_TYPES = Set.of("video/mp4", "video/quicktime", "video/webm");
     static final Set<String> AUDIO_TYPES = Set.of("audio/mpeg", "audio/wav", "audio/mp4");
-    static final Set<String> DOCUMENT_TYPES = Set.of("application/pdf");
+    static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    static final String PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    /** Documents : PDF et formats bureautiques courants (livrables de conseil : audit, plan, calendrier éditorial). */
+    static final Set<String> DOCUMENT_TYPES = Set.of("application/pdf", DOCX, XLSX, PPTX, "text/plain", "text/csv");
 
     private final S3Client s3;
     private final S3Presigner presigner;
@@ -161,6 +165,11 @@ public class StorageService {
             case "audio/wav" -> "wav";
             case "audio/mp4" -> "m4a";
             case "application/pdf" -> "pdf";
+            case DOCX -> "docx";
+            case XLSX -> "xlsx";
+            case PPTX -> "pptx";
+            case "text/plain" -> "txt";
+            case "text/csv" -> "csv";
             default -> "bin";
         };
     }

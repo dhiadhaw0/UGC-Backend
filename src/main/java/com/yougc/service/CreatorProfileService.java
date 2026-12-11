@@ -13,6 +13,7 @@ import com.yougc.repository.CreatorRepository;
 import com.yougc.repository.PortfolioItemRepository;
 import com.yougc.dto.Commands.CreatorUpdate;
 import com.yougc.dto.Views.CreatorView;
+import com.yougc.util.Currencies;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,10 +77,11 @@ public class CreatorProfileService {
                 : EnumSet.copyOf(cmd.secondaryRoles());
         secondary.remove(cmd.primaryRole());
 
+        String currency = Currencies.requestedOrPlatform(cmd.currency());
         creator.update(cmd.displayName().trim(), username, cmd.bio(), cmd.primaryRole(), secondary,
                 cmd.location(), cmd.country() == null || cmd.country().isBlank() ? null : cmd.country().toUpperCase(Locale.ROOT),
-                cmd.budgetTier(), scale(cmd.rateMin()), scale(cmd.rateMax()),
-                cmd.currency() == null ? null : cmd.currency().toUpperCase(Locale.ROOT),
+                cmd.budgetTier(), Currencies.checkedAmount(cmd.rateMin(), currency), Currencies.checkedAmount(cmd.rateMax(), currency),
+                currency,
                 cmd.available(), cmd.portfolioUrl(), cmd.experienceYears());
         creators.flush();
         return toView(creator);
@@ -106,9 +108,5 @@ public class CreatorProfileService {
         return mapper.toView(creator,
                 mapper.toPortfolioViews(portfolio.findByCreatorIdOrderByPositionAscCreatedAtAsc(creator.getId())),
                 mapper.toAvailabilityViews(availability.findByCreatorIdOrderByStartDateAsc(creator.getId())));
-    }
-
-    private static BigDecimal scale(BigDecimal value) {
-        return value == null ? null : value.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 }

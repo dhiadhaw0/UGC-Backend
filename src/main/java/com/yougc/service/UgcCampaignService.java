@@ -41,6 +41,7 @@ import com.yougc.repository.UgcCampaignStatusHistoryRepository;
 import com.yougc.repository.UgcCreatorProfileRepository;
 import com.yougc.repository.UgcDeliverableRepository;
 import com.yougc.repository.UgcShippingRepository;
+import com.yougc.util.Currencies;
 import com.yougc.util.PageRequests;
 import com.yougc.util.PlanCalculator;
 import org.springframework.context.ApplicationEventPublisher;
@@ -136,7 +137,7 @@ public class UgcCampaignService {
     @Transactional(readOnly = true)
     public PlanView estimate(Actor actor, PlanRequest request) {
         requireBrand(actor);
-        return plan(request.targetReach(), request.budgetTotal(), request.expectedCreators());
+        return plan(request.targetReach(), Currencies.checkedAmount(request.budgetTotal(), Currencies.PLATFORM), request.expectedCreators());
     }
 
     @Transactional
@@ -167,7 +168,7 @@ public class UgcCampaignService {
         if (r.startDate() != null && r.endDate() != null && r.endDate().isBefore(r.startDate())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "endDate must not be before startDate");
         }
-        PlanView plan = plan(r.targetReach(), r.budgetTotal(), r.expectedCreators());
+        PlanView plan = plan(r.targetReach(), Currencies.checkedAmount(r.budgetTotal(), Currencies.PLATFORM), r.expectedCreators());
         boolean ships = r.shipsProduct() != null ? r.shipsProduct()
                 : r.objective() == com.yougc.enums.CampaignObjective.PRODUCT_SEEDING;
         campaign.define(r.name().trim(), r.objective(), r.productType().trim(), r.productDescription(),
@@ -188,7 +189,7 @@ public class UgcCampaignService {
         boolean fromPool = false;
         List<Object[]> rows = profiles.poolAverages();
         if (!rows.isEmpty() && rows.get(0)[0] != null && rows.get(0)[1] != null) {
-            BigDecimal poolPrice = BigDecimal.valueOf(((Number) rows.get(0)[0]).doubleValue()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal poolPrice = BigDecimal.valueOf(((Number) rows.get(0)[0]).doubleValue()).setScale(Currencies.platformDecimals(), RoundingMode.HALF_UP);
             long poolViews = Math.round(((Number) rows.get(0)[1]).doubleValue());
             if (poolPrice.signum() > 0 && poolViews > 0) {
                 avgPrice = poolPrice;

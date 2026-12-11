@@ -40,7 +40,7 @@ public final class PaymentDtos {
 
     /** POST /bookings/{id}/refund : sans montant = remboursement de tout ce qui reste en séquestre. */
     public record RefundRequest(
-            @DecimalMin(value = "0.01") @Digits(integer = 10, fraction = 2) BigDecimal amount,
+            @DecimalMin(value = "0.01") @Digits(integer = 10, fraction = 3) BigDecimal amount,
             @Size(max = 500) String reason) {
     }
 

@@ -2,6 +2,7 @@ package com.yougc.entity;
 
 import com.yougc.enums.CampaignObjective;
 import com.yougc.enums.CampaignStatus;
+import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,12 +48,12 @@ public class UgcCampaign extends VersionedEntity {
     @Column(name = "target_reach", nullable = false)
     private long targetReach;
 
-    @Column(name = "budget_total", nullable = false, precision = 12, scale = 2)
+    @Column(name = "budget_total", nullable = false, precision = 12, scale = 3)
     private BigDecimal budgetTotal;
 
     @Column(name = "currency", nullable = false, updatable = false, length = 3)
     @JdbcTypeCode(SqlTypes.CHAR)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     @Column(name = "expected_creators", nullable = false)
     private int expectedCreators;

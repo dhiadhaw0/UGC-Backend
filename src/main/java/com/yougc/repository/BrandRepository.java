@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface BrandRepository extends JpaRepository<Brand, UUID> {
 
     Optional<Brand> findByUserId(UUID userId);
+
+    java.util.List<Brand> findByUserIdIn(java.util.Collection<UUID> userIds);
 }

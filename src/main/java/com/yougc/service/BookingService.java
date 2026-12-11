@@ -42,6 +42,7 @@ import com.yougc.repository.SuggestedTeamMemberRepository;
 import com.yougc.repository.SuggestedTeamRepository;
 import com.yougc.service.MatchingService.EligibleCreator;
 import com.yougc.service.TeamBuilderService.Pick;
+import com.yougc.util.Currencies;
 import com.yougc.util.PageRequests;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,6 +104,7 @@ public class BookingService {
     private final TransactionTemplate tx;
     private final PayoutAccountService payouts;
     private final Clock clock;
+    private final AgencyShareService agencyShares;
 
     public BookingService(BookingRepository bookings, BookingMemberRepository members,
                           BookingStatusHistoryRepository history, BriefRepository briefs, BrandProfileService brands,
@@ -113,7 +115,7 @@ public class BookingService {
                           BookingMemberStateMachine memberMachine, BriefStateMachine briefMachine,
                           PlatformSettingsService settings, IdempotencyService idempotency,
                           ApplicationEventPublisher events, TransactionTemplate tx, PayoutAccountService payouts,
-                          Clock clock) {
+                          Clock clock, AgencyShareService agencyShares) {
         this.bookings = bookings;
         this.members = members;
         this.history = history;
@@ -135,6 +137,7 @@ public class BookingService {
         this.tx = tx;
         this.payouts = payouts;
         this.clock = clock;
+        this.agencyShares = agencyShares;
     }
 
     private record Seed(UUID creatorId, CreativeRole role, BigDecimal rate) {
@@ -183,11 +186,14 @@ public class BookingService {
 
         BigDecimal total = seeds.stream().map(Seed::rate).reduce(BigDecimal.ZERO, BigDecimal::add);
         Booking booking = bookings.saveAndFlush(new Booking(brief.getId(), brief.getBrandId(), teamId, campaignProposalId,
-                brief.getBookingMode(), total, feeOf(total), brief.getTimelineStart(), brief.getLocation()));
+                brief.getBookingMode(), total, feeOf(total, brief.getCurrency()), brief.getTimelineStart(), brief.getLocation()));
         bookingMachine.recordCreation(booking, actorUserId, "Booking created");
         Instant expiry = clock.instant().plus(settings.getHours(PlatformSettingsService.Keys.INVITE_EXPIRY_HOURS));
-        members.saveAll(seeds.stream()
-                .map(s -> new BookingMember(booking.getId(), s.creatorId(), s.role(), s.rate(), expiry)).toList());
+        for (BookingMember member : members.saveAll(seeds.stream()
+                .map(s -> new BookingMember(booking.getId(), s.creatorId(), s.role(), s.rate(), expiry)).toList())) {
+            members.flush();
+            agencyShares.freezeFor(member); // si c'est le propriétaire d'une agence : parts figées dès la réservation
+        }
         if (brief.getStatus() == BriefStatus.MATCHED) {
             briefMachine.transition(brief, BriefStatus.BOOKED);
         }
@@ -223,9 +229,10 @@ public class BookingService {
         return picks.stream().map(p -> new Seed(p.creatorId(), p.role(), p.rate())).toList();
     }
 
-    private BigDecimal feeOf(BigDecimal total) {
+    /** Commission de la plateforme sur un total (règle partagée avec les réservations directes). */
+    BigDecimal feeOf(BigDecimal total, String currency) {
         return total.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(100), Currencies.decimals(currency), RoundingMode.HALF_UP);
     }
 
     // ------------------------------------------------------------------ lecture
@@ -254,7 +261,7 @@ public class BookingService {
         boolean hideCost = actor.isCreator();
         return PageResponse.from(page, b -> new BookingSummaryView(b.getId(), b.getBriefId(), b.getStatus(),
                 hideCost ? null : b.getTotalCost(), b.getCurrency(), b.getShootDate(), b.getShootLocation(),
-                counts.getOrDefault(b.getId(), 0L).intValue(), b.getCreatedAt()));
+                counts.getOrDefault(b.getId(), 0L).intValue(), b.getCreatedAt(), b.getTitle(), b.getSourceType()));
     }
 
     @Transactional(readOnly = true)
@@ -301,7 +308,7 @@ public class BookingService {
         return new BookingView(b.getId(), b.getBriefId(), b.getBrandId(), b.getSuggestedTeamId(), b.getCampaignProposalId(),
                 b.getBookingMode(), b.getStatus(), hideCost ? null : b.getTotalCost(), b.getCurrency(),
                 hideCost ? null : b.getPlatformFee(), b.getShootDate(), b.getShootLocation(), memberViews, unfilled,
-                b.getCreatedAt());
+                b.getCreatedAt(), b.getTitle(), b.getDeliveryDays(), b.getSourceType());
     }
 
     // ------------------------------------------------------------------ invitations
@@ -355,6 +362,9 @@ public class BookingService {
     }
 
     private Optional<BookingMember> tryReplace(Booking booking, BookingMember lost) {
+        if (booking.getBriefId() == null) {
+            return Optional.empty(); // réservation directe : un seul créateur choisi, pas de remplaçant automatique
+        }
         Brief brief = briefs.findById(booking.getBriefId()).orElseThrow();
         BudgetTier tier = creators.findById(lost.getCreatorId()).map(Creator::getBudgetTier).orElse(null);
         if (tier == null) {
@@ -377,8 +387,9 @@ public class BookingService {
             BookingMember replacement = members.saveAndFlush(new BookingMember(booking.getId(), candidate.creatorId(),
                     lost.getRole(), candidate.rate(),
                     clock.instant().plus(settings.getHours(PlatformSettingsService.Keys.INVITE_EXPIRY_HOURS))));
+            agencyShares.freezeFor(replacement);
             BigDecimal newTotal = withoutLost.add(candidate.rate());
-            booking.updateCost(newTotal, feeOf(newTotal));
+            booking.updateCost(newTotal, feeOf(newTotal, booking.getCurrency()));
             return Optional.of(replacement);
         }
         return Optional.empty();

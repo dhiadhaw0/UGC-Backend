@@ -321,7 +321,7 @@ public class DeliveryService {
             return false;
         }
         Booking booking = bookings.requireAccess(new Actor(null, com.yougc.enums.UserType.ADMIN), d.getBookingId());
-        Brief brief = briefs.findById(booking.getBriefId()).orElse(null);
+        Brief brief = booking.getBriefId() == null ? null : briefs.findById(booking.getBriefId()).orElse(null);
         if (brief == null || brief.getTimelineEnd() == null || !ACTIVE.contains(booking.getStatus())) {
             return false;
         }

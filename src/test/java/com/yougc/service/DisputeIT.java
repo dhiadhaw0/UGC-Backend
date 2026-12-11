@@ -38,6 +38,16 @@ class DisputeIT extends AbstractDeliveryTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_ALREADY_OPEN"));
         assertThat(ledgerBalance(paymentIdOf(s.bookingId), "ESCROW")).isEqualByComparingTo("800");
 
+        // les participants relisent le litige et son état ; un étranger n'y a pas accès
+        for (Account participant : new Account[]{s.brand, s.videographer, s.audio}) {
+            getJson("/api/v1/bookings/" + s.bookingId + "/disputes", participant.accessToken()).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(disputeId))
+                    .andExpect(jsonPath("$[0].status").value("OPEN"));
+        }
+        getJson("/api/v1/bookings/" + s.bookingId + "/disputes", registerBrand("Stranger").accessToken())
+                .andExpect(status().isNotFound());
+
         // le litige est visible côté admin, avec prise en charge
         Account admin = adminAccount();
         getJson("/api/v1/admin/disputes?status=OPEN", admin.accessToken()).andExpect(status().isOk())

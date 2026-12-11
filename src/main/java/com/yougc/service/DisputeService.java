@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -76,6 +77,16 @@ public class DisputeService {
         Dispute saved = disputes.saveAndFlush(new Dispute(bookingId, actor.userId(), reason));
         events.publishEvent(new DisputeOpenedEvent(saved.getId(), bookingId, actor.userId()));
         return view(saved);
+    }
+
+    /** Litiges d'un booking, du plus récent au plus ancien : visibles par la marque, les créateurs de l'équipe et l'admin. */
+    @Transactional(readOnly = true)
+    public List<DisputeView> listForBooking(Actor actor, UUID bookingId) {
+        bookings.requireAccess(actor, bookingId);
+        if (actor.isCreator() && !bookings.participantsOf(bookingId).creatorUserIds().contains(actor.userId())) {
+            throw new ResourceNotFoundException("booking", bookingId);
+        }
+        return disputes.findByBookingIdOrderByCreatedAtDesc(bookingId).stream().map(this::view).toList();
     }
 
     /** L'admin prend le litige en charge (OPEN → UNDER_REVIEW). */

@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -76,6 +77,14 @@ public class CampaignDisputeService {
         Dispute saved = disputes.saveAndFlush(Dispute.forCampaignCreator(campaignCreatorId, actor.userId(), reason));
         events.publishEvent(new CampaignDisputeOpenedEvent(saved.getId(), campaign.getId(), campaignCreatorId, cc.getCreatorId(), actor.userId()));
         return DisputeService.toView(saved);
+    }
+
+    /** Litiges sur la part d'un créateur, du plus récent au plus ancien : marque de la campagne, créateur concerné ou admin. */
+    @Transactional(readOnly = true)
+    public List<DisputeView> listFor(Actor actor, UUID campaignCreatorId) {
+        campaigns.participation(actor, campaignCreatorId, false); // 404 si ce n'est ni sa campagne ni sa part
+        return disputes.findByCampaignCreatorIdOrderByCreatedAtDesc(campaignCreatorId).stream()
+                .map(DisputeService::toView).toList();
     }
 
     /** La part de ce créateur est-elle gelée par un litige ouvert ? */

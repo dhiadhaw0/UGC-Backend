@@ -4,6 +4,7 @@ import com.yougc.enums.BudgetTier;
 import com.yougc.enums.CreativeRole;
 import com.yougc.enums.CreatorTier;
 import com.yougc.enums.VerificationStatus;
+import com.yougc.util.Currencies;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -59,15 +60,15 @@ public class Creator extends BaseEntity {
     @Column(name = "budget_tier")
     private BudgetTier budgetTier;
 
-    @Column(name = "rate_min", precision = 12, scale = 2)
+    @Column(name = "rate_min", precision = 12, scale = 3)
     private BigDecimal rateMin;
 
-    @Column(name = "rate_max", precision = 12, scale = 2)
+    @Column(name = "rate_max", precision = 12, scale = 3)
     private BigDecimal rateMax;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     @Column(name = "is_available", nullable = false)
     private boolean available = true;

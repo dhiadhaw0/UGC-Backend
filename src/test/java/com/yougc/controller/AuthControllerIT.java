@@ -44,6 +44,56 @@ class AuthControllerIT extends AbstractApiTest {
     }
 
     @Test
+    void registrationLocaleSelectsTheLanguageOfTheVerificationMail() throws Exception {
+        String arabic = uniqueEmail("ar");
+        Map<String, Object> body = new java.util.HashMap<>(brandRegistration(arabic));
+        body.put("locale", "ar");
+        postJson("/api/v1/auth/register", null, body).andExpect(status().isCreated());
+        assertThat(mailbox.sentTo(arabic).get(0).subject()).isEqualTo("YouGC — تأكيد بريدك الإلكتروني");
+        assertThat(mailbox.lastToken(arabic)).isPresent();
+
+        String english = uniqueEmail("en");
+        Map<String, Object> en = new java.util.HashMap<>(brandRegistration(english));
+        en.put("locale", "en");
+        postJson("/api/v1/auth/register", null, en).andExpect(status().isCreated());
+        assertThat(mailbox.sentTo(english).get(0).subject()).isEqualTo("YouGC — Confirm your e-mail");
+
+        Map<String, Object> unsupported = new java.util.HashMap<>(brandRegistration(uniqueEmail("de")));
+        unsupported.put("locale", "de");
+        postJson("/api/v1/auth/register", null, unsupported).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void passwordResetMailFollowsTheAccountLanguage() throws Exception {
+        String email = uniqueEmail("arreset");
+        Map<String, Object> body = new java.util.HashMap<>(brandRegistration(email));
+        body.put("locale", "ar");
+        postJson("/api/v1/auth/register", null, body).andExpect(status().isCreated());
+        mailbox.clear();
+
+        postJson("/api/v1/auth/forgot-password", null, Map.of("email", email)).andExpect(status().isNoContent());
+
+        assertThat(mailbox.sentTo(email).get(0).subject()).isEqualTo("YouGC — إعادة تعيين كلمة المرور");
+        assertThat(mailbox.lastToken(email)).isPresent();
+    }
+
+    @Test
+    void tunisianPhoneNumbersNeedEightDigitsAfterTheCountryCode() throws Exception {
+        for (String valid : new String[]{"+216 22 123 456", "+21622123456", "0021622123456", "+33 6 12 34 56 78"}) {
+            Map<String, Object> ok = new java.util.HashMap<>(brandRegistration(uniqueEmail("ph")));
+            ok.put("phone", valid);
+            postJson("/api/v1/auth/register", null, ok).andExpect(status().isCreated());
+        }
+        for (String invalid : new String[]{"+216 22 123", "+216 22 123 4567", "+216"}) {
+            Map<String, Object> bad = new java.util.HashMap<>(brandRegistration(uniqueEmail("ph")));
+            bad.put("phone", invalid);
+            postJson("/api/v1/auth/register", null, bad)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("phone"));
+        }
+    }
+
+    @Test
     void registerCreatorAlsoCreatesTheCreatorProfileInPendingState() throws Exception {
         Account creator = registerCreator("Élodie Martin", "PHOTOGRAPHER");
 

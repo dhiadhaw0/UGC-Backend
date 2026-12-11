@@ -122,6 +122,11 @@ public class AccountErasureService {
                     + "AND c.deleted_at IS NULL", creator, "Answer your campaign offers and finish your campaign deliveries");
             count(blockers, "funds", "SELECT count(*) FROM payment_splits WHERE creator_id = :id AND status = 'PENDING' AND deleted_at IS NULL",
                     creator, "Funds are still held in escrow for you");
+            count(blockers, "agency", "SELECT count(*) FROM agency_members WHERE creator_id = :id AND status IN ('ACTIVE', 'INVITED') "
+                    + "AND deleted_at IS NULL", creator, "Leave your agency (or answer its invitation) first");
+            count(blockers, "agency_funds", "SELECT count(*) FROM booking_member_payout_shares f JOIN payment_splits s "
+                    + "ON s.booking_member_id = f.booking_member_id WHERE f.creator_id = :id AND s.status = 'PENDING' "
+                    + "AND s.deleted_at IS NULL AND f.deleted_at IS NULL", creator, "Your agency share of a booking is still held in escrow");
         }
         if (!blockers.isEmpty()) {
             throw new RuleViolationException("ACCOUNT_HAS_OPEN_OBLIGATIONS",

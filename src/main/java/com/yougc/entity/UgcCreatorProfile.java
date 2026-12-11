@@ -73,7 +73,7 @@ public class UgcCreatorProfile extends BaseEntity {
     @Column(name = "delivery_time_days")
     private Integer deliveryTimeDays;
 
-    @Column(name = "price_per_video", nullable = false, precision = 12, scale = 2)
+    @Column(name = "price_per_video", nullable = false, precision = 12, scale = 3)
     private BigDecimal pricePerVideo;
 
     @Column(name = "accepts_gifted", nullable = false)

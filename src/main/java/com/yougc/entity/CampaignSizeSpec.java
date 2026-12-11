@@ -1,6 +1,7 @@
 package com.yougc.entity;
 
 import com.yougc.enums.CampaignSize;
+import com.yougc.util.Currencies;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -28,10 +29,10 @@ public class CampaignSizeSpec extends BaseEntity {
     @Column(name = "size", nullable = false)
     private CampaignSize size;
 
-    @Column(name = "min_budget", nullable = false, precision = 12, scale = 2)
+    @Column(name = "min_budget", nullable = false, precision = 12, scale = 3)
     private BigDecimal minBudget;
 
-    @Column(name = "max_budget", nullable = false, precision = 12, scale = 2)
+    @Column(name = "max_budget", nullable = false, precision = 12, scale = 3)
     private BigDecimal maxBudget;
 
     @Column(name = "min_photos", nullable = false)
@@ -51,7 +52,7 @@ public class CampaignSizeSpec extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     @ElementCollection
     @CollectionTable(name = "campaign_size_roles", joinColumns = @JoinColumn(name = "campaign_size_id"))

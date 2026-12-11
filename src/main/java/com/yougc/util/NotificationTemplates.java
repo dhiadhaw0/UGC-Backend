@@ -5,7 +5,7 @@ import com.yougc.enums.NotificationType;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Modèles de messages FR et EN des notifications. {@code {detail}} est remplacé par le détail fourni (ou vide). */
+/** Modèles de messages FR, EN et AR des notifications. {@code {detail}} est remplacé par le détail fourni (ou vide). */
 public final class NotificationTemplates {
 
     public record Rendered(String title, String body) {
@@ -108,22 +108,150 @@ public final class NotificationTemplates {
         TEXTS.put(NotificationType.REPORT_RESOLVED, new Text(
                 "Signalement traité", "Votre signalement a été examiné par la modération. Merci de votre aide. {detail}",
                 "Report reviewed", "Your report was reviewed by a moderator. Thank you for your help. {detail}"));
+        TEXTS.put(NotificationType.JOB_APPLICATION_RECEIVED, new Text(
+                "Nouvelle candidature", "Un créateur a postulé à votre mission. Comparez les candidatures et retenez la meilleure. {detail}",
+                "New application", "A creator applied to your job. Compare the applications and pick the best one. {detail}"));
+        TEXTS.put(NotificationType.JOB_APPLICATION_ACCEPTED, new Text(
+                "Candidature retenue", "Votre candidature est retenue : la marque va régler la réservation, puis vous pourrez commencer. {detail}",
+                "Application accepted", "Your application was accepted: the brand will now pay the booking, then you can start. {detail}"));
+        TEXTS.put(NotificationType.JOB_APPLICATION_REJECTED, new Text(
+                "Candidature non retenue", "Votre candidature n'a pas été retenue pour cette mission. {detail}",
+                "Application not selected", "Your application was not selected for this job. {detail}"));
+        TEXTS.put(NotificationType.AGENCY_INVITATION, new Text(
+                "Invitation à rejoindre une agence", "Un créateur vous invite à rejoindre son agence. Acceptez ou refusez depuis l'application. {detail}",
+                "Invitation to join an agency", "A creator invites you to join their agency. Accept or decline from the app. {detail}"));
+        TEXTS.put(NotificationType.GIG_ORDER_RECEIVED, new Text(
+                "Nouvelle commande", "Une marque a commandé votre service. Le paiement suit, puis la production peut démarrer. {detail}",
+                "New order", "A brand ordered your service. Payment follows, then production can start. {detail}"));
+        TEXTS.put(NotificationType.QUOTE_REQUESTED, new Text(
+                "Demande de devis", "Une marque vous demande un devis. Lisez sa demande, discutez-en et chiffrez votre offre. {detail}",
+                "Quote request", "A brand asks you for a quote. Read the request, discuss it and send your offer. {detail}"));
+        TEXTS.put(NotificationType.QUOTE_OFFERED, new Text(
+                "Offre reçue", "Un créateur a chiffré votre demande de devis. Acceptez l'offre ou poursuivez la discussion. {detail}",
+                "Offer received", "A creator priced your quote request. Accept the offer or keep discussing. {detail}"));
+        TEXTS.put(NotificationType.QUOTE_ACCEPTED, new Text(
+                "Devis accepté", "Votre offre est acceptée : la marque va régler la réservation, puis vous pourrez commencer. {detail}",
+                "Quote accepted", "Your offer was accepted: the brand will now pay the booking, then you can start. {detail}"));
+        TEXTS.put(NotificationType.QUOTE_DECLINED, new Text(
+                "Devis clos", "Le devis a été décliné ou retiré. {detail}",
+                "Quote closed", "The quote was declined or withdrawn. {detail}"));
+    }
+
+    /** Arabe standard : {titre, corps}. Un type sans texte arabe retombe sur le français (jamais de notification vide). */
+    private static final Map<NotificationType, String[]> AR = new EnumMap<>(NotificationType.class);
+
+    static {
+        AR.put(NotificationType.BOOKING_INVITATION, new String[]{"عرض جديد",
+                "تمت دعوتك إلى إنتاج جديد. يرجى الرد قبل الموعد النهائي. {detail}"});
+        AR.put(NotificationType.ALL_MEMBERS_ACCEPTED, new String[]{"اكتمل الفريق",
+                "وافق جميع المبدعين: يمكنك الآن المتابعة إلى الدفع. {detail}"});
+        AR.put(NotificationType.MEMBER_DECLINED, new String[]{"اعتذر أحد المبدعين",
+                "أحد المبدعين غير متاح. {detail}"});
+        AR.put(NotificationType.BOOKING_CONFIRMED, new String[]{"تم تأكيد الحجز",
+                "تم تأكيد الحجز وفُتحت محادثة الفريق. {detail}"});
+        AR.put(NotificationType.BOOKING_CANCELLED, new String[]{"تم إلغاء الحجز",
+                "تم إلغاء الحجز. {detail}"});
+        AR.put(NotificationType.NEW_MESSAGE, new String[]{"رسالة جديدة", "{detail}"});
+        AR.put(NotificationType.DELIVERABLE_TO_REVIEW, new String[]{"ملفات بانتظار المراجعة",
+                "سلّم أحد المبدعين ملفاته: راجعها ثم اعتمدها أو اطلب تعديلًا. {detail}"});
+        AR.put(NotificationType.DELIVERABLE_APPROVED, new String[]{"تم اعتماد التسليم",
+                "تم اعتماد ما سلّمته. {detail}"});
+        AR.put(NotificationType.REVISION_REQUESTED, new String[]{"طلب تعديل",
+                "تطلب العلامة التجارية تعديل ما سلّمته. {detail}"});
+        AR.put(NotificationType.PAYMENT_RELEASED, new String[]{"تم تحرير الدفعة",
+                "تم تحرير دفعتك إلى حسابك. {detail}"});
+        AR.put(NotificationType.PAYMENT_REFUNDED, new String[]{"تم استرداد المبلغ",
+                "تم إجراء عملية استرداد. {detail}"});
+        AR.put(NotificationType.DEADLINE_REMINDER, new String[]{"اقترب الموعد النهائي",
+                "بقي لديك وقت قصير للتسليم. {detail}"});
+        AR.put(NotificationType.DISPUTE_OPENED, new String[]{"تم فتح نزاع",
+                "تم فتح نزاع: الأموال مجمّدة إلى حين صدور القرار. {detail}"});
+        AR.put(NotificationType.DISPUTE_RESOLVED, new String[]{"تم حل النزاع",
+                "تم البت في النزاع. {detail}"});
+        AR.put(NotificationType.CREATOR_VERIFIED, new String[]{"تم توثيق ملفك",
+                "تم توثيق ملفك كمبدع: يمكنك الآن استقبال العروض. {detail}"});
+        AR.put(NotificationType.CREATOR_REJECTED, new String[]{"لم يتم قبول ملفك",
+                "لم يتم توثيق ملفك كمبدع. {detail}"});
+        AR.put(NotificationType.REVIEW_RECEIVED, new String[]{"تقييم جديد", "لقد تلقيت تقييمًا. {detail}"});
+        AR.put(NotificationType.UGC_OFFER, new String[]{"عرض حملة جديد",
+                "تدعوك علامة تجارية للانضمام إلى حملة UGC. يرجى الرد قبل الموعد النهائي. {detail}"});
+        AR.put(NotificationType.UGC_OFFER_ACCEPTED, new String[]{"تم قبول العرض",
+                "قبل أحد المبدعين عرض حملتك. {detail}"});
+        AR.put(NotificationType.UGC_OFFER_DECLINED, new String[]{"تم رفض العرض",
+                "رفض أحد المبدعين عرض حملتك؛ يجري البحث عن بديل. {detail}"});
+        AR.put(NotificationType.UGC_CAMPAIGN_ACTIVE, new String[]{"انطلقت الحملة",
+                "تم تمويل الحملة وبدأت: اطّلع على الموجز وسلّم قبل الموعد النهائي. {detail}"});
+        AR.put(NotificationType.UGC_CAMPAIGN_CANCELLED, new String[]{"تم إلغاء الحملة",
+                "تم إلغاء الحملة. {detail}"});
+        AR.put(NotificationType.UGC_PRODUCT_SHIPPED, new String[]{"تم شحن المنتج",
+                "تم شحن منتجك. أكّد الاستلام فور وصوله: تبدأ مهلة التسليم من تلك اللحظة. {detail}"});
+        AR.put(NotificationType.UGC_DELIVERABLE_SUBMITTED, new String[]{"محتوى بانتظار المراجعة",
+                "أرسل أحد المبدعين محتوى: اعتمده أو اطلب تعديلًا. {detail}"});
+        AR.put(NotificationType.UGC_DELIVERABLE_APPROVED, new String[]{"تم اعتماد المحتوى",
+                "تم اعتماد محتواك. {detail}"});
+        AR.put(NotificationType.UGC_REVISION_REQUESTED, new String[]{"طلب تعديل",
+                "تطلب العلامة التجارية تعديل محتواك. {detail}"});
+        AR.put(NotificationType.FILE_REJECTED, new String[]{"تم رفض الملف",
+                "تم حجب أحد ملفاتك بواسطة الفحص ضد الفيروسات وحذفه. يرجى رفع نسخة سليمة. {detail}"});
+        AR.put(NotificationType.SOCIAL_CONNECTION_EXPIRED, new String[]{"أعد ربط حسابك",
+                "انتهت صلاحية الوصول إلى حسابك {detail}: أعد ربطه حتى تستمر إحصاءات منشوراتك في الجمع تلقائيًا."});
+        AR.put(NotificationType.UGC_CREATOR_REMOVED, new String[]{"تمت إزالتك من الحملة",
+                "تمت إزالتك من الحملة: أُعيدت حصتك المحتجزة إلى العلامة التجارية. {detail}"});
+        AR.put(NotificationType.CONTENT_REMOVED, new String[]{"تمت إزالة محتوى",
+                "أزال المشرف أحد محتوياتك. السبب: {detail}"});
+        AR.put(NotificationType.REPORT_RESOLVED, new String[]{"تمت معالجة البلاغ",
+                "راجع المشرف بلاغك. شكرًا على مساعدتك. {detail}"});
+        AR.put(NotificationType.JOB_APPLICATION_RECEIVED, new String[]{"طلب ترشّح جديد",
+                "تقدّم أحد المبدعين إلى مهمتك. قارن بين الطلبات واختر الأنسب. {detail}"});
+        AR.put(NotificationType.JOB_APPLICATION_ACCEPTED, new String[]{"تم قبول ترشّحك",
+                "تم قبول ترشّحك: ستدفع العلامة التجارية الحجز ثم يمكنك البدء. {detail}"});
+        AR.put(NotificationType.JOB_APPLICATION_REJECTED, new String[]{"لم يتم اختيار ترشّحك",
+                "لم يتم اختيار ترشّحك لهذه المهمة. {detail}"});
+        AR.put(NotificationType.AGENCY_INVITATION, new String[]{"دعوة للانضمام إلى وكالة",
+                "يدعوك مبدع للانضمام إلى وكالته. اقبل أو ارفض من التطبيق. {detail}"});
+        AR.put(NotificationType.GIG_ORDER_RECEIVED, new String[]{"طلب جديد",
+                "طلبت علامة تجارية خدمتك. يلي ذلك الدفع ثم يبدأ الإنتاج. {detail}"});
+        AR.put(NotificationType.QUOTE_REQUESTED, new String[]{"طلب عرض سعر",
+                "تطلب منك علامة تجارية عرض سعر. اقرأ الطلب وناقشه ثم قدّم عرضك. {detail}"});
+        AR.put(NotificationType.QUOTE_OFFERED, new String[]{"وصلك عرض",
+                "سعّر أحد المبدعين طلب عرض السعر الخاص بك. اقبل العرض أو تابع النقاش. {detail}"});
+        AR.put(NotificationType.QUOTE_ACCEPTED, new String[]{"تم قبول العرض",
+                "تم قبول عرضك: ستدفع العلامة التجارية الحجز ثم يمكنك البدء. {detail}"});
+        AR.put(NotificationType.QUOTE_DECLINED, new String[]{"أُغلق عرض السعر",
+                "تم رفض عرض السعر أو سحبه. {detail}"});
     }
 
     private NotificationTemplates() {
     }
 
-    /** @param locale « fr » ou « en » (toute autre valeur : français) */
+    /** @param locale « fr », « en » ou « ar » (toute autre valeur : français) */
     public static Rendered render(NotificationType type, String locale, String detail) {
         Text t = TEXTS.get(type);
-        boolean en = "en".equalsIgnoreCase(locale);
         String d = detail == null ? "" : detail;
-        return new Rendered((en ? t.titleEn() : t.titleFr()).replace("{detail}", d).trim(),
-                (en ? t.bodyEn() : t.bodyFr()).replace("{detail}", d).trim());
+        String lang = SupportedLocales.of(locale);
+        String[] ar = SupportedLocales.AR.equals(lang) ? AR.get(type) : null;
+        String title;
+        String body;
+        if (ar != null) {
+            title = ar[0];
+            body = ar[1];
+        } else if (SupportedLocales.EN.equals(lang)) {
+            title = t.titleEn();
+            body = t.bodyEn();
+        } else {
+            title = t.titleFr();
+            body = t.bodyFr();
+        }
+        return new Rendered(title.replace("{detail}", d).trim(), body.replace("{detail}", d).trim());
     }
 
-    /** Tous les types doivent avoir un modèle dans les deux langues. */
+    /** Tous les types doivent avoir un modèle dans les deux langues d'origine. */
     public static boolean covers(NotificationType type) {
         return TEXTS.containsKey(type);
+    }
+
+    /** Vrai si le type a aussi un texte arabe. */
+    public static boolean coversArabic(NotificationType type) {
+        return AR.containsKey(type);
     }
 }

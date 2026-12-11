@@ -280,6 +280,19 @@ public class OfferService {
         return new PageResponse<>(views, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
+    /** Une offre du créateur connecté (id = créateur de campagne) ; 404 si ce n'est pas la sienne ou si elle n'est pas encore envoyée. */
+    @Transactional(readOnly = true)
+    public OfferView myOffer(Actor actor, UUID campaignCreatorId) {
+        if (!actor.isCreator()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Only creators have campaign offers");
+        }
+        UgcCampaignService.Participation p = campaigns.participation(actor, campaignCreatorId, false);
+        if (!p.creator().isOfferSent()) {
+            throw new com.yougc.exception.ResourceNotFoundException("campaign creator", campaignCreatorId);
+        }
+        return view(p.creator(), p.campaign());
+    }
+
     private OfferView view(CampaignCreator cc, UgcCampaign campaign) {
         UgcBrief brief = briefs.findByCampaignId(campaign.getId()).orElse(null);
         String brand = brandRepository.findById(campaign.getBrandId()).map(b -> b.getCompanyName()).orElse("");

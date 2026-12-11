@@ -70,6 +70,13 @@ public class UgcCreatorController {
         return offers.myOffers(CurrentUser.actor(), status, pageable);
     }
 
+    @GetMapping("/ugc/offers/{id}")
+    @PreAuthorize("hasRole('CREATOR')")
+    @Operation(summary = "Une de mes offres de campagne (id = créateur de campagne) ; 404 si ce n'est pas la mienne ou si elle n'est pas envoyée")
+    public OfferView myOffer(@PathVariable UUID id) {
+        return offers.myOffer(CurrentUser.actor(), id);
+    }
+
     @PostMapping("/ugc/offers/{id}/accept")
     @PreAuthorize("hasRole('CREATOR')")
     @Operation(summary = "Accepte l'offre de campagne (id = créateur de campagne)")

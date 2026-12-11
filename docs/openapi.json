@@ -297,6 +297,134 @@
         }
       }
     },
+    "/api/v1/jobs/{id}" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Détail d'une mission : la marque propriétaire, un créateur (mission ouverte ou déjà candidat) ou l'admin",
+        "operationId" : "getJob",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Modifie une mission ouverte ou fermée",
+        "operationId" : "updateJob",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gigs/{id}" : {
+      "get" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Détail d'un service : publié (tous), sinon son auteur ou l'admin",
+        "operationId" : "getGig",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Modifie un service et ses formules",
+        "operationId" : "updateGig",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/creators/me" : {
       "get" : {
         "tags" : [ "creator profile" ],
@@ -1205,6 +1333,35 @@
       }
     },
     "/api/v1/ugc/campaign-creators/{id}/disputes" : {
+      "get" : {
+        "tags" : [ "ugc" ],
+        "summary" : "Litiges sur la part d'un créateur, du plus récent au plus ancien (marque de la campagne, créateur concerné, admin)",
+        "operationId" : "campaignCreatorDisputes",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DisputeView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post" : {
         "tags" : [ "ugc" ],
         "summary" : "Ouvre un litige sur la part d'un créateur (marque de la campagne ou créateur concerné) : cette part est gelée",
@@ -1338,6 +1495,221 @@
         }
       }
     },
+    "/api/v1/quotes" : {
+      "get" : {
+        "tags" : [ "quotes" ],
+        "summary" : "Mes devis (marque : ceux que j'ai demandés ; créateur : ceux que j'ai reçus)",
+        "operationId" : "listQuotes",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "OFFERED", "ACCEPTED", "DECLINED", "WITHDRAWN", "EXPIRED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseQuoteView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "quotes" ],
+        "summary" : "Demande un devis à un créateur vérifié : une conversation s'ouvre pour négocier",
+        "operationId" : "requestQuote",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quotes/{id}/withdraw" : {
+      "post" : {
+        "tags" : [ "quotes" ],
+        "summary" : "La marque retire sa demande",
+        "operationId" : "withdrawQuote",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quotes/{id}/offer" : {
+      "post" : {
+        "tags" : [ "quotes" ],
+        "summary" : "Le créateur chiffre sa réponse (prix, délai, validité), ou la révise après discussion",
+        "operationId" : "offerQuote",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuoteOfferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quotes/{id}/decline" : {
+      "post" : {
+        "tags" : [ "quotes" ],
+        "summary" : "Le créateur décline la demande ou l'offre ; la marque décline l'offre reçue",
+        "operationId" : "declineQuote",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quotes/{id}/accept" : {
+      "post" : {
+        "tags" : [ "quotes" ],
+        "summary" : "La marque accepte l'offre : crée la réservation directe (en-tête Idempotency-Key obligatoire)",
+        "operationId" : "acceptQuote",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/{id}/read" : {
       "post" : {
         "tags" : [ "notification" ],
@@ -1396,6 +1768,629 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Missions ouvertes (filtres : rôle, catégorie, texte, budget maximum au moins égal)",
+        "operationId" : "searchJobs",
+        "parameters" : [ {
+          "name" : "role",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "minBudget",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJobView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Publie une mission ouverte aux candidatures des créateurs vérifiés",
+        "operationId" : "createJob",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/reopen" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Rouvre les candidatures d'une mission fermée",
+        "operationId" : "reopenJob",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/close" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Ferme les candidatures (on peut encore retenir un candidat déjà reçu)",
+        "operationId" : "closeJob",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/cancel" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Annule la mission : les candidatures en cours sont refusées",
+        "operationId" : "cancelJob",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/applications" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Candidatures reçues par une de mes missions",
+        "operationId" : "listJobApplications",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ApplicationView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Postule à une mission avec un prix, un délai et un message (créateur vérifié)",
+        "operationId" : "applyToJob",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/job-applications/{id}/withdraw" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Retire ma candidature",
+        "operationId" : "withdrawJobApplication",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/job-applications/{id}/shortlist" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Présélectionne une candidature",
+        "operationId" : "shortlistJobApplication",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/job-applications/{id}/reject" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Refuse une candidature (le créateur est prévenu)",
+        "operationId" : "rejectJobApplication",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/job-applications/{id}/accept" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Retient une candidature : crée la réservation directe, ferme la mission, refuse les autres (en-tête Idempotency-Key obligatoire)",
+        "operationId" : "acceptJobApplication",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gigs" : {
+      "get" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Catalogue des services publiés de créateurs vérifiés (filtres : rôle, catégorie, texte, prix maximum, créateur)",
+        "operationId" : "browseGigs",
+        "parameters" : [ {
+          "name" : "role",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "maxPrice",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "creatorId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseGigView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Crée un service au forfait (brouillon) avec 1 à 3 formules",
+        "operationId" : "createGig",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gigs/{id}/publish" : {
+      "post" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Publie (ou republie après une pause) un service : créateur vérifié",
+        "operationId" : "publishGig",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gigs/{id}/pause" : {
+      "post" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Met un service en pause : plus de nouvelles commandes",
+        "operationId" : "pauseGig",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gigs/{id}/orders" : {
+      "post" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Commande une formule : crée la réservation directe, à payer ensuite (en-tête Idempotency-Key obligatoire)",
+        "operationId" : "orderGig",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrderGigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gigs/{id}/archive" : {
+      "post" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Archive un service (définitif)",
+        "operationId" : "archiveGig",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GigView"
+                }
+              }
+            }
           }
         }
       }
@@ -2202,6 +3197,35 @@
       }
     },
     "/api/v1/bookings/{bookingId}/reviews" : {
+      "get" : {
+        "tags" : [ "review-dispute" ],
+        "summary" : "Avis de ce booking écrits ou reçus par l'appelant (l'admin voit tout)",
+        "operationId" : "bookingReviews",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReviewView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post" : {
         "tags" : [ "review-dispute" ],
         "summary" : "Avis après COMPLETED : la marque note un créateur (creatorId), un créateur note la marque",
@@ -2319,6 +3343,35 @@
       }
     },
     "/api/v1/bookings/{bookingId}/disputes" : {
+      "get" : {
+        "tags" : [ "review-dispute" ],
+        "summary" : "Litiges de ce booking, du plus récent au plus ancien (marque, créateurs de l'équipe, admin)",
+        "operationId" : "bookingDisputes",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DisputeView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post" : {
         "tags" : [ "review-dispute" ],
         "summary" : "Ouvre un litige (depuis IN_PROGRESS ou DELIVERED) : le booking passe DISPUTED et les fonds sont gelés",
@@ -2959,6 +4012,34 @@
         }
       }
     },
+    "/api/v1/ugc/offers/{id}" : {
+      "get" : {
+        "tags" : [ "ugc" ],
+        "summary" : "Une de mes offres de campagne (id = créateur de campagne) ; 404 si ce n'est pas la mienne ou si elle n'est pas envoyée",
+        "operationId" : "myOffer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OfferView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ugc/campaigns/{id}/shortlist" : {
       "get" : {
         "tags" : [ "ugc" ],
@@ -3246,7 +4327,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           }
         }, {
           "name" : "budgetTier",
@@ -3267,6 +4348,34 @@
                   "items" : {
                     "$ref" : "#/components/schemas/RateRangeView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quotes/{id}" : {
+      "get" : {
+        "tags" : [ "quotes" ],
+        "summary" : "Détail d'un devis (la marque et le créateur concernés)",
+        "operationId" : "getQuote",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteView"
                 }
               }
             }
@@ -3430,6 +4539,65 @@
         }
       }
     },
+    "/api/v1/jobs/mine" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Mes missions (marque), avec le nombre de candidatures",
+        "operationId" : "myJobs",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "CLOSED", "FILLED", "CANCELLED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health" : {
       "get" : {
         "tags" : [ "health" ],
@@ -3460,7 +4628,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           }
         }, {
           "name" : "country",
@@ -3614,6 +4782,175 @@
                   "items" : {
                     "$ref" : "#/components/schemas/SocialConnectionView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/job-applications" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Mes candidatures (créateur), avec le titre et l'état de la mission",
+        "operationId" : "myJobApplications",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "SHORTLISTED", "ACCEPTED", "REJECTED", "WITHDRAWN" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseApplicationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/gigs" : {
+      "get" : {
+        "tags" : [ "gigs" ],
+        "summary" : "Mes services (créateur), tous statuts",
+        "operationId" : "myGigs",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseGigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/earnings" : {
+      "get" : {
+        "tags" : [ "creator profile" ],
+        "summary" : "Gains du créateur connecté : totaux par devise (séquestre, versé, commission, remboursé) et liste paginée de ses parts",
+        "operationId" : "myEarnings",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EarningsView"
                 }
               }
             }
@@ -4286,6 +5623,329 @@
           }
         }
       }
+    },
+    "/api/v1/agencies" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Crée mon agence (je suis propriétaire, avec 100 % des revenus)",
+        "operationId" : "createAgency",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencyCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Mon agence (propriétaire ou membre actif), parts comprises ; 404 si je n'en ai pas",
+        "operationId" : "myAgency",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Modifie le profil de mon agence et son responsable de compte (propriétaire)",
+        "operationId" : "updateMyAgency",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencyUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/members" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Invite un créateur dans mon agence (propriétaire)",
+        "operationId" : "inviteAgencyMember",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencyInviteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/members/{creatorId}" : {
+      "delete" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Retire un membre (ou annule son invitation) ; sa part revient au propriétaire",
+        "operationId" : "removeAgencyMember",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/shares" : {
+      "put" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Fixe la part de chaque membre actif (somme 100 %) ; n'agit que sur les réservations futures",
+        "operationId" : "setAgencyShares",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencySharesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/leave" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Quitte mon agence (impossible pour le propriétaire)",
+        "operationId" : "leaveAgency",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/agency-invitations" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Mes invitations à rejoindre une agence",
+        "operationId" : "agencyInvitations",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AgencyInvitationView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency-invitations/{id}/accept" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Accepte une invitation : je rejoins l'agence avec une part de 0 % jusqu'à ce que le propriétaire la fixe",
+        "operationId" : "acceptAgencyInvitation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agency-invitations/{id}/decline" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Refuse une invitation",
+        "operationId" : "declineAgencyInvitation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/creators/{creatorId}/agency" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Profil public de l'agence dont ce créateur est propriétaire (sans pourcentages) ; 404 sinon",
+        "operationId" : "creatorAgency",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyPublicView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/agency-payouts" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Ce que j'ai reçu en tant que membre d'une agence, part libérée par part libérée",
+        "operationId" : "myAgencyPayouts",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAgencyPayoutView"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -4626,7 +6286,7 @@
         "properties" : {
           "locale" : {
             "type" : "string",
-            "pattern" : "^(fr|en)$"
+            "pattern" : "^(fr|en|ar)$"
           },
           "items" : {
             "type" : "array",
@@ -4669,7 +6329,7 @@
             "type" : "string",
             "maxLength" : 30,
             "minLength" : 0,
-            "pattern" : "^[+0-9 ().-]*$"
+            "pattern" : "^((?!(\\+|00)216)[+0-9 ().-]*|(\\+|00)216(?=(?:[ .-]*[0-9]){8}$)[ .0-9-]*)$"
           },
           "avatarUrl" : {
             "type" : "string",
@@ -4722,6 +6382,364 @@
           }
         }
       },
+      "JobRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "requiredRole" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          },
+          "budgetMin" : {
+            "type" : "number",
+            "maximum" : 9999999.99,
+            "minimum" : 0.01
+          },
+          "budgetMax" : {
+            "type" : "number",
+            "maximum" : 9999999.99,
+            "minimum" : 0.01
+          },
+          "location" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "remote" : {
+            "type" : "boolean"
+          },
+          "applyUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "description", "title" ]
+      },
+      "ApplicationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "jobId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "jobTitle" : {
+            "type" : "string"
+          },
+          "jobStatus" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "CLOSED", "FILLED", "CANCELLED" ]
+          },
+          "brandName" : {
+            "type" : "string"
+          },
+          "creator" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "SHORTLISTED", "ACCEPTED", "REJECTED", "WITHDRAWN" ]
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "JobView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandName" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "requiredRole" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          },
+          "budgetMin" : {
+            "type" : "number"
+          },
+          "budgetMax" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "remote" : {
+            "type" : "boolean"
+          },
+          "applyUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "CLOSED", "FILLED", "CANCELLED" ]
+          },
+          "applicationCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "myApplication" : {
+            "$ref" : "#/components/schemas/ApplicationView"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "MarketplaceCreatorView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "primaryRole" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "NANO", "MICRO", "MID", "MACRO", "CELEB" ]
+          },
+          "ratingAvg" : {
+            "type" : "number"
+          },
+          "ratingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "GigRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          },
+          "packages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PackageRequest"
+            },
+            "maxItems" : 3,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "description", "packages", "role", "title" ]
+      },
+      "PackageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BASIC", "STANDARD", "PREMIUM" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "price" : {
+            "type" : "number",
+            "maximum" : 9999999.99,
+            "minimum" : 0.01
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "revisions" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "deliveryDays", "description", "name", "price", "revisions", "tier" ]
+      },
+      "GigView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creator" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "ARCHIVED" ]
+          },
+          "packages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PackageView"
+            }
+          },
+          "fromPrice" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "ordersCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PackageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "tier" : {
+            "type" : "string",
+            "enum" : [ "BASIC", "STANDARD", "PREMIUM" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "revisions" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "CreatorUpdate" : {
         "type" : "object",
         "properties" : {
@@ -4742,13 +6760,13 @@
           },
           "primaryRole" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "secondaryRoles" : {
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
             },
             "uniqueItems" : true
           },
@@ -4828,13 +6846,13 @@
           },
           "primaryRole" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "secondaryRoles" : {
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
             },
             "uniqueItems" : true
           },
@@ -5367,7 +7385,7 @@
         "properties" : {
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "budgetTier" : {
             "type" : "string",
@@ -5401,7 +7419,7 @@
         "properties" : {
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "budgetTier" : {
             "type" : "string",
@@ -5976,6 +7994,120 @@
           }
         }
       },
+      "QuoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "budgetHint" : {
+            "type" : "number",
+            "maximum" : 9999999.99,
+            "minimum" : 0.01
+          }
+        },
+        "required" : [ "creatorId", "description", "title" ]
+      },
+      "QuoteView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandName" : {
+            "type" : "string"
+          },
+          "creator" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "budgetHint" : {
+            "type" : "number"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "OFFERED", "ACCEPTED", "DECLINED", "WITHDRAWN", "EXPIRED" ]
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offerMessage" : {
+            "type" : "string"
+          },
+          "offerExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "conversationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "QuoteOfferRequest" : {
+        "type" : "object",
+        "properties" : {
+          "price" : {
+            "type" : "number",
+            "maximum" : 9999999.99,
+            "minimum" : 0.01
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "validDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 30,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "deliveryDays", "price" ]
+      },
       "UnreadCountView" : {
         "type" : "object",
         "properties" : {
@@ -5995,6 +8127,78 @@
           }
         },
         "required" : [ "password" ]
+      },
+      "ApplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "price" : {
+            "type" : "number",
+            "maximum" : 9999999.99,
+            "minimum" : 0.01
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "deliveryDays", "message", "price" ]
+      },
+      "OrderGigRequest" : {
+        "type" : "object",
+        "properties" : {
+          "packageId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "requirements" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "packageId" ]
+      },
+      "GigOrderView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gigId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "packageId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "RegisterDeviceRequest" : {
         "type" : "object",
@@ -6232,7 +8436,7 @@
           },
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           }
         },
         "required" : [ "creatorId", "role" ]
@@ -6269,7 +8473,7 @@
           },
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "rate" : {
             "type" : "number"
@@ -6412,7 +8616,7 @@
           },
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "rate" : {
             "type" : "number"
@@ -6492,12 +8696,23 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
             }
           },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sourceType" : {
+            "type" : "string",
+            "enum" : [ "BRIEF", "JOB", "GIG", "QUOTE" ]
           }
         }
       },
@@ -6699,7 +8914,7 @@
             "type" : "string",
             "maxLength" : 30,
             "minLength" : 0,
-            "pattern" : "^[+0-9 ().-]*$"
+            "pattern" : "^((?!(\\+|00)216)[+0-9 ().-]*|(\\+|00)216(?=(?:[ .-]*[0-9]){8}$)[ .0-9-]*)$"
           },
           "companyName" : {
             "type" : "string",
@@ -6713,7 +8928,11 @@
           },
           "primaryRole" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "locale" : {
+            "type" : "string",
+            "pattern" : "^(fr|en|ar)$"
           }
         },
         "required" : [ "email", "password", "userType" ]
@@ -6968,7 +9187,7 @@
           },
           "primaryRole" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "country" : {
             "type" : "string"
@@ -7524,12 +9743,39 @@
           }
         }
       },
+      "PageResponseQuoteView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuoteView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "DefaultRoleView" : {
         "type" : "object",
         "properties" : {
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "required" : {
             "type" : "boolean"
@@ -7640,6 +9886,33 @@
         }
       },
       "JsonNode" : { },
+      "PageResponseJobView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JobView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "HealthResponse" : {
         "type" : "object",
         "properties" : {
@@ -7652,6 +9925,33 @@
           "time" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "PageResponseGigView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GigView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -7670,13 +9970,13 @@
           },
           "primaryRole" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "secondaryRoles" : {
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+              "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
             },
             "uniqueItems" : true
           },
@@ -7750,6 +10050,142 @@
           }
         }
       },
+      "PageResponseApplicationView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApplicationView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "EarningItem" : {
+        "type" : "object",
+        "properties" : {
+          "splitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "BOOKING", "CAMPAIGN" ]
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "campaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "campaignName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "RELEASED", "REFUNDED" ]
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "platformFee" : {
+            "type" : "number"
+          },
+          "netAmount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "releasedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "EarningsTotal" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "inEscrow" : {
+            "type" : "number"
+          },
+          "released" : {
+            "type" : "number"
+          },
+          "platformFees" : {
+            "type" : "number"
+          },
+          "refunded" : {
+            "type" : "number"
+          }
+        }
+      },
+      "EarningsView" : {
+        "type" : "object",
+        "properties" : {
+          "totals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EarningsTotal"
+            }
+          },
+          "items" : {
+            "$ref" : "#/components/schemas/PageResponseEarningItem"
+          }
+        }
+      },
+      "PageResponseEarningItem" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EarningItem"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ConversationView" : {
         "type" : "object",
         "properties" : {
@@ -7775,6 +10211,10 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "quoteId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -7857,7 +10297,7 @@
         "properties" : {
           "role" : {
             "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO" ]
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
           },
           "quantity" : {
             "type" : "integer",
@@ -7927,6 +10367,13 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "sourceType" : {
+            "type" : "string",
+            "enum" : [ "BRIEF", "JOB", "GIG", "QUOTE" ]
           }
         }
       },
@@ -8401,6 +10848,261 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AuditLogView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AgencyCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "AgencyUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "accountManagerCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "AgencyInviteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "creatorId" ]
+      },
+      "AgencyShareRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shareBps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "creatorId" ]
+      },
+      "AgencySharesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "shares" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgencyShareRequest"
+            },
+            "minItems" : 1
+          }
+        },
+        "required" : [ "shares" ]
+      },
+      "AgencyMemberView" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creator" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "INVITED", "ACTIVE", "DECLINED", "LEFT", "REMOVED" ]
+          },
+          "shareBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "owner" : {
+            "type" : "boolean"
+          },
+          "accountManager" : {
+            "type" : "boolean"
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AgencyView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "ownerCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "accountManagerCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ownedByMe" : {
+            "type" : "boolean"
+          },
+          "myShareBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgencyMemberView"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AgencyPublicView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "accountManager" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarketplaceCreatorView"
+            }
+          }
+        }
+      },
+      "AgencyInvitationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "agencyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "agencyName" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "invitedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AgencyPayoutView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gross" : {
+            "type" : "number"
+          },
+          "platformFee" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "releasedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PageResponseAgencyPayoutView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgencyPayoutView"
             }
           },
           "page" : {

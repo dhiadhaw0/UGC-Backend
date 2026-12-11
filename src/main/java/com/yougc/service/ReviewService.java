@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -75,7 +76,21 @@ public class ReviewService {
         }
         events.publishEvent(new ReviewPostedEvent(bookingId, reviewee, request.rating()));
         return new ReviewView(saved.getId(), bookingId, saved.getReviewerId(), saved.getRevieweeId(), saved.getRating(),
-                saved.getComment(), saved.getCreatedAt());
+                saved.getComment(), saved.getCreatedAt(), saved.getReply(), saved.getRepliedAt());
+    }
+
+    /**
+     * Avis d'un booking visibles par l'appelant : ceux qu'il a écrits ou reçus (l'admin voit tout). Un avis d'un autre
+     * participant sur un tiers n'est pas exposé.
+     */
+    @Transactional(readOnly = true)
+    public List<ReviewView> listForBooking(Actor actor, UUID bookingId) {
+        bookings.requireAccess(actor, bookingId);
+        return reviews.findByBookingIdOrderByCreatedAtAsc(bookingId).stream()
+                .filter(r -> actor.isAdmin() || r.getReviewerId().equals(actor.userId()) || r.getRevieweeId().equals(actor.userId()))
+                .map(r -> new ReviewView(r.getId(), bookingId, r.getReviewerId(), r.getRevieweeId(), r.getRating(),
+                        r.getComment(), r.getCreatedAt(), r.getReply(), r.getRepliedAt()))
+                .toList();
     }
 
     private void refreshCreatorRating(UUID creatorUserId) {

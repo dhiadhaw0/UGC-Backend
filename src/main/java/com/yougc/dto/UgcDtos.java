@@ -60,7 +60,7 @@ public final class UgcDtos {
             @Size(max = 50) Map<@Pattern(regexp = "^[A-Z]{2}$", message = "must be an ISO country code") String, @DecimalMin("0") @DecimalMax("1") Double> audienceGeo,
             @Size(max = 20) Map<@Size(max = 20) String, @DecimalMin("0") @DecimalMax("1") Double> audienceAge,
             @Size(max = 10) Map<@Size(max = 20) String, @DecimalMin("0") @DecimalMax("1") Double> audienceGender,
-            @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal pricePerVideo,
+            @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 3) BigDecimal pricePerVideo,
             Boolean acceptsGifted,
             Boolean acceptsPaid,
             @Size(max = 5) List<@NotNull UUID> categoryIds,
@@ -89,7 +89,7 @@ public final class UgcDtos {
             @NotBlank @Size(max = 100) String productType,
             @Size(max = 4000) String productDescription,
             @Positive Long targetReach,
-            @Positive @Digits(integer = 10, fraction = 2) BigDecimal budgetTotal,
+            @Positive @Digits(integer = 10, fraction = 3) BigDecimal budgetTotal,
             @Min(1) Integer expectedCreators,
             LocalDate startDate,
             LocalDate endDate,
@@ -101,7 +101,7 @@ public final class UgcDtos {
     }
 
     /** POST /ugc/campaigns/estimate : calcul sans enregistrement. */
-    public record PlanRequest(@Positive Long targetReach, @Positive @Digits(integer = 10, fraction = 2) BigDecimal budgetTotal,
+    public record PlanRequest(@Positive Long targetReach, @Positive @Digits(integer = 10, fraction = 3) BigDecimal budgetTotal,
                               @Min(1) Integer expectedCreators) {
     }
 

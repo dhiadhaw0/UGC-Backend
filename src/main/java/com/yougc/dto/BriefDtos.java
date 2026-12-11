@@ -32,7 +32,7 @@ public final class BriefDtos {
             LocalDate timelineStart,
             LocalDate timelineEnd,
             BudgetTier budgetTier,
-            @Positive @Digits(integer = 10, fraction = 2) BigDecimal budgetAmount,
+            @Positive @Digits(integer = 10, fraction = 3) BigDecimal budgetAmount,
             CampaignSize campaignSize,
             BookingMode bookingMode) {
     }

@@ -41,7 +41,8 @@ class MigrationIT extends AbstractIntegrationTest {
     void referenceDataIsLoadedAtStartup() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM production_types", Integer.class)).isEqualTo(14);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM campaign_sizes", Integer.class)).isEqualTo(3);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM rate_ranges", Integer.class)).isEqualTo(33);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rate_ranges", Integer.class))
+                .isEqualTo(com.yougc.enums.CreativeRole.values().length * 3); // chaque métier × 3 paliers
     }
 
     @Test

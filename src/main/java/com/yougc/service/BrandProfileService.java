@@ -7,10 +7,10 @@ import com.yougc.entity.Brand;
 import com.yougc.repository.BrandRepository;
 import com.yougc.dto.Commands.BrandUpdate;
 import com.yougc.dto.Views.BrandView;
+import com.yougc.util.Currencies;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
 import java.util.UUID;
 
 /** Profil marque : une marque ne lit et ne modifie que SON profil (retrouvé via l'utilisateur connecté). */
@@ -46,9 +46,10 @@ public class BrandProfileService {
     @Transactional
     public BrandView update(UUID userId, BrandUpdate cmd) {
         Brand brand = find(userId);
+        String currency = Currencies.requestedOrPlatform(cmd.currency());
         brand.update(cmd.companyName().trim(), cmd.industry(), cmd.website(), cmd.description(), cmd.logoUrl(),
-                cmd.location(), cmd.targetGeo(), cmd.targetAge(), cmd.targetGender(), cmd.defaultBudget(),
-                cmd.currency() == null ? null : cmd.currency().toUpperCase(Locale.ROOT));
+                cmd.location(), cmd.targetGeo(), cmd.targetAge(), cmd.targetGender(),
+                Currencies.checkedAmount(cmd.defaultBudget(), currency), currency);
         return mapper.toView(brand);
     }
 

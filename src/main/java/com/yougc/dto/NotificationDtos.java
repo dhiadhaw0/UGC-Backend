@@ -2,6 +2,7 @@ package com.yougc.dto;
 
 import com.yougc.enums.DevicePlatform;
 import com.yougc.enums.NotificationChannel;
+import com.yougc.util.SupportedLocales;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,7 +28,7 @@ public final class NotificationDtos {
     }
 
     /** PUT /notifications/preferences : langue (fr / en) et/ou préférences par canal et type. */
-    public record PreferencesUpdate(@Pattern(regexp = "^(fr|en)$", message = "must be fr or en") String locale,
+    public record PreferencesUpdate(@Pattern(regexp = SupportedLocales.PATTERN, message = SupportedLocales.PATTERN_MESSAGE) String locale,
                                     @Size(max = 100) List<@Valid @NotNull PreferenceItem> items) {
     }
 

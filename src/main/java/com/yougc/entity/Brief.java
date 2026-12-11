@@ -4,6 +4,7 @@ import com.yougc.enums.BookingMode;
 import com.yougc.enums.BriefStatus;
 import com.yougc.enums.BudgetTier;
 import com.yougc.enums.CampaignSize;
+import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -48,12 +49,12 @@ public class Brief extends BaseEntity {
     @Column(name = "budget_tier")
     private BudgetTier budgetTier;
 
-    @Column(name = "budget_amount", precision = 12, scale = 2)
+    @Column(name = "budget_amount", precision = 12, scale = 3)
     private BigDecimal budgetAmount;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "EUR";
+    private String currency = Currencies.PLATFORM;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "campaign_size")

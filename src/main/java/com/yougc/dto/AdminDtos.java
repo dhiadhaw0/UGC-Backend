@@ -57,8 +57,8 @@ public final class AdminDtos {
     }
 
     public record RateRangeUpdate(@NotNull CreativeRole role, @NotNull BudgetTier budgetTier,
-                                  @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal minRate,
-                                  @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal maxRate) {
+                                  @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 3) BigDecimal minRate,
+                                  @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 3) BigDecimal maxRate) {
     }
 
     /** PUT /admin/rate-ranges : met à jour (ou crée) les fourchettes listées. */
@@ -82,6 +82,6 @@ public final class AdminDtos {
     }
 
     public record ReviewView(UUID id, UUID bookingId, UUID reviewerId, UUID revieweeId, int rating, String comment,
-                             Instant createdAt) {
+                             Instant createdAt, String reply, Instant repliedAt) {
     }
 }

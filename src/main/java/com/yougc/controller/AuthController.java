@@ -43,7 +43,8 @@ public class AuthController {
     public RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
         UserView user = auth.register(new AuthService.RegisterCommand(
                 request.email(), request.password(), request.userType(), request.firstName(), request.lastName(),
-                request.phone(), request.companyName(), request.displayName(), request.primaryRole()));
+                request.phone(), request.companyName(), request.displayName(), request.primaryRole(),
+                request.locale()));
         return new RegisterResponse(user.id(), user.email(), user.userType(), true);
     }
 
