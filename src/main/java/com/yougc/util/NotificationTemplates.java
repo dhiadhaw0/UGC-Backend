@@ -120,6 +120,48 @@ public final class NotificationTemplates {
         TEXTS.put(NotificationType.AGENCY_INVITATION, new Text(
                 "Invitation à rejoindre une agence", "Un créateur vous invite à rejoindre son agence. Acceptez ou refusez depuis l'application. {detail}",
                 "Invitation to join an agency", "A creator invites you to join their agency. Accept or decline from the app. {detail}"));
+        TEXTS.put(NotificationType.MILESTONE_SUBMITTED, new Text(
+                "Jalon soumis", "Le jalon « {detail} » est soumis : approuvez-le ou demandez des changements depuis le tableau du projet.",
+                "Milestone submitted", "The milestone \"{detail}\" was submitted: approve it or request changes from the project board."));
+        TEXTS.put(NotificationType.MILESTONE_APPROVED, new Text(
+                "Jalon approuvé", "La marque a approuvé le jalon « {detail} ».",
+                "Milestone approved", "The brand approved the milestone \"{detail}\"."));
+        TEXTS.put(NotificationType.MILESTONE_CHANGES_REQUESTED, new Text(
+                "Changements demandés", "La marque demande des changements sur le jalon « {detail} » : lisez son message dans le fil du jalon.",
+                "Changes requested", "The brand requested changes on the milestone \"{detail}\": read its message in the milestone thread."));
+        TEXTS.put(NotificationType.TASK_ASSIGNED, new Text(
+                "Nouvelle tâche", "Une tâche vous est assignée : « {detail} ».",
+                "New task", "A task was assigned to you: \"{detail}\"."));
+        TEXTS.put(NotificationType.PROJECT_REMINDER, new Text(
+                "Échéance proche", "« {detail} » arrive à échéance (demain ou déjà dépassée).",
+                "Deadline approaching", "\"{detail}\" is due (tomorrow or already overdue)."));
+        TEXTS.put(NotificationType.PROJECT_FILE_UPLOADED, new Text(
+                "Nouveau fichier de projet", "Un fichier a été ajouté ou mis à jour dans le projet : « {detail} ».",
+                "New project file", "A file was added or updated in the project: \"{detail}\"."));
+        TEXTS.put(NotificationType.FILE_COMMENT, new Text(
+                "Nouveau commentaire sur un fichier", "Quelqu'un a commenté « {detail} » : ouvrez le fichier pour lire le commentaire.",
+                "New comment on a file", "Someone commented on \"{detail}\": open the file to read the comment."));
+        TEXTS.put(NotificationType.CONTRACT_PROPOSED, new Text(
+                "Contrat à signer", "La marque vous propose un contrat de cession de droits : « {detail} ». Lisez-le, puis signez ou refusez-le.",
+                "Contract to sign", "The brand proposes a rights licence contract: \"{detail}\". Read it, then sign or decline it."));
+        TEXTS.put(NotificationType.CONTRACT_SIGNED, new Text(
+                "Contrat signé", "Le contrat « {detail} » est signé par les deux parties.",
+                "Contract signed", "The contract \"{detail}\" is signed by both parties."));
+        TEXTS.put(NotificationType.CONTRACT_DECLINED, new Text(
+                "Contrat refusé", "Le créateur a refusé le contrat « {detail} » : lisez son motif et proposez une nouvelle version.",
+                "Contract declined", "The creator declined the contract \"{detail}\": read the reason and propose a new version."));
+        TEXTS.put(NotificationType.MEETING_INVITED, new Text(
+                "Invitation à un rendez-vous", "Vous êtes invité(e) au rendez-vous « {detail} ». Répondez depuis l'application.",
+                "Meeting invitation", "You are invited to the meeting \"{detail}\". Reply from the app."));
+        TEXTS.put(NotificationType.MEETING_UPDATED, new Text(
+                "Rendez-vous modifié", "Le rendez-vous « {detail} » a changé (horaire ou détails) : confirmez votre présence.",
+                "Meeting updated", "The meeting \"{detail}\" changed (time or details): confirm your attendance."));
+        TEXTS.put(NotificationType.MEETING_CANCELLED, new Text(
+                "Rendez-vous annulé", "Le rendez-vous « {detail} » est annulé.",
+                "Meeting cancelled", "The meeting \"{detail}\" is cancelled."));
+        TEXTS.put(NotificationType.MEETING_REMINDER, new Text(
+                "Rendez-vous dans une heure", "« {detail} » commence dans moins d'une heure : le lien de visio vous attend dans l'application.",
+                "Meeting in an hour", "\"{detail}\" starts in less than an hour: the video link is waiting in the app."));
         TEXTS.put(NotificationType.GIG_ORDER_RECEIVED, new Text(
                 "Nouvelle commande", "Une marque a commandé votre service. Le paiement suit, puis la production peut démarrer. {detail}",
                 "New order", "A brand ordered your service. Payment follows, then production can start. {detail}"));
@@ -209,6 +251,34 @@ public final class NotificationTemplates {
                 "لم يتم اختيار ترشّحك لهذه المهمة. {detail}"});
         AR.put(NotificationType.AGENCY_INVITATION, new String[]{"دعوة للانضمام إلى وكالة",
                 "يدعوك مبدع للانضمام إلى وكالته. اقبل أو ارفض من التطبيق. {detail}"});
+        AR.put(NotificationType.MILESTONE_SUBMITTED, new String[]{"تم تسليم مرحلة",
+                "تم تسليم المرحلة «{detail}»: وافق عليها أو اطلب تعديلات من لوحة المشروع."});
+        AR.put(NotificationType.MILESTONE_APPROVED, new String[]{"تمت الموافقة على مرحلة",
+                "وافقت العلامة التجارية على المرحلة «{detail}»."});
+        AR.put(NotificationType.MILESTONE_CHANGES_REQUESTED, new String[]{"طُلبت تعديلات",
+                "طلبت العلامة التجارية تعديلات على المرحلة «{detail}»: اقرأ رسالتها في نقاش المرحلة."});
+        AR.put(NotificationType.TASK_ASSIGNED, new String[]{"مهمة جديدة",
+                "تم إسناد مهمة إليك: «{detail}»."});
+        AR.put(NotificationType.PROJECT_REMINDER, new String[]{"موعد نهائي قريب",
+                "حان موعد «{detail}» (غدًا أو تجاوز الموعد)."});
+        AR.put(NotificationType.PROJECT_FILE_UPLOADED, new String[]{"ملف جديد في المشروع",
+                "تمت إضافة ملف أو تحديثه في المشروع: «{detail}»."});
+        AR.put(NotificationType.FILE_COMMENT, new String[]{"تعليق جديد على ملف",
+                "علّق أحدهم على «{detail}»: افتح الملف لقراءة التعليق."});
+        AR.put(NotificationType.CONTRACT_PROPOSED, new String[]{"عقد بانتظار توقيعك",
+                "تقترح عليك العلامة التجارية عقد ترخيص حقوق: «{detail}». اقرأه ثم وقّعه أو ارفضه."});
+        AR.put(NotificationType.CONTRACT_SIGNED, new String[]{"تم توقيع العقد",
+                "تم توقيع العقد «{detail}» من الطرفين."});
+        AR.put(NotificationType.CONTRACT_DECLINED, new String[]{"تم رفض العقد",
+                "رفض المبدع العقد «{detail}»: اقرأ السبب واقترح نسخة جديدة."});
+        AR.put(NotificationType.MEETING_INVITED, new String[]{"دعوة إلى اجتماع",
+                "أنت مدعو إلى الاجتماع «{detail}». أجب من التطبيق."});
+        AR.put(NotificationType.MEETING_UPDATED, new String[]{"تم تعديل الاجتماع",
+                "تغيّر الاجتماع «{detail}» (الموعد أو التفاصيل): أكّد حضورك."});
+        AR.put(NotificationType.MEETING_CANCELLED, new String[]{"تم إلغاء الاجتماع",
+                "تم إلغاء الاجتماع «{detail}»."});
+        AR.put(NotificationType.MEETING_REMINDER, new String[]{"اجتماع بعد ساعة",
+                "يبدأ «{detail}» خلال أقل من ساعة: رابط الفيديو بانتظارك في التطبيق."});
         AR.put(NotificationType.GIG_ORDER_RECEIVED, new String[]{"طلب جديد",
                 "طلبت علامة تجارية خدمتك. يلي ذلك الدفع ثم يبدأ الإنتاج. {detail}"});
         AR.put(NotificationType.QUOTE_REQUESTED, new String[]{"طلب عرض سعر",

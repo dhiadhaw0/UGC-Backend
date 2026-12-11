@@ -206,7 +206,7 @@ public class MatchingService {
     /** Créateurs éligibles pour un rôle et un palier, triés par note puis proximité puis tarif. */
     private List<Ranked> rankedCandidates(Brief brief, CreativeRole role, BudgetTier tier) {
         CreatorSearchCriteria criteria = new CreatorSearchCriteria(role, null, tier, null, null, true,
-                brief.getTimelineStart(), brief.getTimelineEnd(), null);
+                brief.getTimelineStart(), brief.getTimelineEnd(), null, null, null, null, null, null, null);
         List<Creator> found = creators.findAll(CreatorSearchService.toSpecification(criteria),
                 PageRequest.of(0, MAX_CANDIDATES_PER_ROLE, Sort.by(Sort.Direction.DESC, "ratingAvg").and(Sort.by("id"))))
                 .getContent();

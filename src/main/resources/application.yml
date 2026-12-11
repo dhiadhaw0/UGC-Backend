@@ -75,6 +75,9 @@ yougc:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   app:
     base-url: ${APP_BASE_URL:http://localhost:3000}
+  meetings:
+    # Serveur de visio : les salles ont un nom aléatoire ; une instance Jitsi auto-hébergée garde les appels chez vous
+    base-url: ${MEETINGS_BASE_URL:https://meet.jit.si}
   mail:
     from: ${MAIL_FROM:no-reply@yougc.local}
   jwt:

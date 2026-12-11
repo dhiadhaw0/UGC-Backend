@@ -34,6 +34,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     Page<Booking> findByBrandIdAndStatus(UUID brandId, BookingStatus status, Pageable pageable);
 
+    long countByBrandIdAndStatus(UUID brandId, BookingStatus status);
+
     @Query("select b from Booking b where b.id in (select m.bookingId from BookingMember m where m.creatorId = :creatorId)")
     Page<Booking> findForCreator(@Param("creatorId") UUID creatorId, Pageable pageable);
 

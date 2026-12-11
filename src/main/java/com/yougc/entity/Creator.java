@@ -2,7 +2,9 @@ package com.yougc.entity;
 
 import com.yougc.enums.BudgetTier;
 import com.yougc.enums.CreativeRole;
+import com.yougc.enums.CreatorBadge;
 import com.yougc.enums.CreatorTier;
+import com.yougc.enums.Sector;
 import com.yougc.enums.VerificationStatus;
 import com.yougc.util.Currencies;
 import jakarta.persistence.CollectionTable;
@@ -13,6 +15,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -20,6 +23,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -93,6 +97,42 @@ public class Creator extends BaseEntity {
     @Column(name = "tier")
     private CreatorTier tier;
 
+    @Column(name = "intro_video_url")
+    private String introVideoUrl;
+
+    @Column(name = "turnaround_days")
+    private Integer turnaroundDays;
+
+    // chargées à la demande (la recherche liste beaucoup de créateurs) ; lues dans une transaction de service
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "creator_skills", joinColumns = @JoinColumn(name = "creator_id"))
+    @Column(name = "skill", nullable = false)
+    @OrderBy
+    @BatchSize(size = 100)
+    private Set<String> skills = new LinkedHashSet<>();
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "creator_languages", joinColumns = @JoinColumn(name = "creator_id"))
+    @Column(name = "language", nullable = false)
+    @OrderBy
+    @BatchSize(size = 100)
+    private Set<String> languages = new LinkedHashSet<>();
+
+    /** Badges stockés pour filtrer la recherche (rafraîchis par {@code BadgeRefreshService}). */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "creator_badges", joinColumns = @JoinColumn(name = "creator_id"))
+    @Column(name = "badge", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @BatchSize(size = 100)
+    private Set<CreatorBadge> badges = EnumSet.noneOf(CreatorBadge.class);
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "creator_sectors", joinColumns = @JoinColumn(name = "creator_id"))
+    @Column(name = "sector", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @BatchSize(size = 100)
+    private Set<Sector> sectors = EnumSet.noneOf(Sector.class);
+
     protected Creator() {
         // JPA
     }
@@ -128,6 +168,19 @@ public class Creator extends BaseEntity {
         this.experienceYears = experienceYears;
     }
 
+    /** Enrichissement du profil par le créateur (le reste du profil se modifie par {@link #update}). */
+    public void updateEnrichment(Set<String> skills, Set<String> languages, Set<Sector> sectors,
+                                 String introVideoUrl, Integer turnaroundDays) {
+        this.skills.clear();
+        this.skills.addAll(skills);
+        this.languages.clear();
+        this.languages.addAll(languages);
+        this.sectors.clear();
+        this.sectors.addAll(sectors);
+        this.introVideoUrl = introVideoUrl;
+        this.turnaroundDays = turnaroundDays;
+    }
+
     /** Appelé uniquement par {@code CreatorVerificationStateMachine}. */
     public void applyVerificationStatus(VerificationStatus status) {
         this.verificationStatus = status;
@@ -142,6 +195,36 @@ public class Creator extends BaseEntity {
     /** Tier de notoriété (NANO à CELEB), déduit des vues moyennes du profil UGC. */
     public void applyTier(CreatorTier tier) {
         this.tier = tier;
+    }
+
+    /** Appelé uniquement par {@code BadgeRefreshService}. */
+    public void replaceBadges(Set<CreatorBadge> computed) {
+        this.badges.retainAll(computed);
+        this.badges.addAll(computed);
+    }
+
+    public Set<CreatorBadge> getBadges() {
+        return badges;
+    }
+
+    public String getIntroVideoUrl() {
+        return introVideoUrl;
+    }
+
+    public Integer getTurnaroundDays() {
+        return turnaroundDays;
+    }
+
+    public Set<String> getSkills() {
+        return skills;
+    }
+
+    public Set<String> getLanguages() {
+        return languages;
+    }
+
+    public Set<Sector> getSectors() {
+        return sectors;
     }
 
     public UUID getUserId() {

@@ -24,4 +24,6 @@ public interface JobPostRepository extends JpaRepository<JobPost, UUID>, JpaSpec
     Page<JobPost> findByBrandId(UUID brandId, Pageable pageable);
 
     Page<JobPost> findByBrandIdAndStatus(UUID brandId, JobStatus status, Pageable pageable);
+
+    long countByBrandIdAndStatusIn(UUID brandId, java.util.Collection<JobStatus> statuses);
 }

@@ -25,4 +25,17 @@ public interface CreatorRepository extends JpaRepository<Creator, UUID>, JpaSpec
     boolean existsByUsernameIgnoreCaseAndIdNot(@Param("username") String username, @Param("id") UUID id);
 
     Page<Creator> findByVerificationStatus(VerificationStatus status, Pageable pageable);
+
+    /** Créateurs vérifiés, disponibles, du métier demandé, hors {@code excluded} ; les mieux notés d'abord. */
+    @Query("select c from Creator c where c.verificationStatus = com.yougc.enums.VerificationStatus.VERIFIED "
+            + "and c.deletedAt is null and c.available = true and c.primaryRole in :roles and c.id not in :excluded "
+            + "order by c.ratingAvg desc, c.ratingCount desc, c.id asc")
+    java.util.List<Creator> recommendedForRoles(@Param("roles") java.util.Collection<com.yougc.enums.CreativeRole> roles,
+                                                @Param("excluded") java.util.Collection<UUID> excluded, Pageable pageable);
+
+    /** Repli sans historique : les créateurs vérifiés et disponibles les mieux notés. */
+    @Query("select c from Creator c where c.verificationStatus = com.yougc.enums.VerificationStatus.VERIFIED "
+            + "and c.deletedAt is null and c.available = true and c.id not in :excluded "
+            + "order by c.ratingAvg desc, c.ratingCount desc, c.id asc")
+    java.util.List<Creator> topRated(@Param("excluded") java.util.Collection<UUID> excluded, Pageable pageable);
 }

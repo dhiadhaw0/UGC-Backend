@@ -49,9 +49,11 @@ public class AdminService {
     private final PlatformSettingsService settings;
     private final AuditService audit;
     private final JdbcClient jdbc;
+    private final InvoiceService invoices;
 
     public AdminService(PaymentRepository payments, PaymentSplitRepository splits, RateRangeRepository rateRanges,
-                        CatalogMapper catalogMapper, PlatformSettingsService settings, AuditService audit, JdbcClient jdbc) {
+                        CatalogMapper catalogMapper, PlatformSettingsService settings, AuditService audit, JdbcClient jdbc,
+                        InvoiceService invoices) {
         this.payments = payments;
         this.splits = splits;
         this.rateRanges = rateRanges;
@@ -59,6 +61,7 @@ public class AdminService {
         this.settings = settings;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.invoices = invoices;
     }
 
     @Transactional(readOnly = true)
@@ -113,6 +116,7 @@ public class AdminService {
     @Transactional
     public SettingView updateSetting(UUID adminId, String key, String value) {
         String before = settings.find(key).orElseThrow(() -> new ResourceNotFoundException("platform setting", key));
+        invoices.validateSetting(key, value);
         settings.update(key, value, adminId);
         audit.record(adminId, "SETTING_UPDATED", "PlatformSetting", null, Map.of("key", key, "value", before),
                 Map.of("key", key, "value", value));

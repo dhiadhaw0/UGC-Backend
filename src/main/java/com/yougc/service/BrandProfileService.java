@@ -36,6 +36,13 @@ public class BrandProfileService {
         return find(userId).getId();
     }
 
+    /** Nom de la marque (affiché aux autres participants d'un projet). */
+    @Transactional(readOnly = true)
+    public String nameOfBrand(UUID brandId) {
+        return brands.findById(brandId).map(com.yougc.entity.Brand::getCompanyName)
+                .orElseThrow(() -> new ResourceNotFoundException("brand", brandId));
+    }
+
     /** Utilisateur propriétaire d'un profil marque (pour les notifications et le chat). */
     @Transactional(readOnly = true)
     public UUID userIdOfBrand(UUID brandId) {

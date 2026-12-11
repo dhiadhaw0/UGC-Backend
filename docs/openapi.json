@@ -12,6 +12,10 @@
   "security" : [ {
     "bearerAuth" : [ ]
   } ],
+  "tags" : [ {
+    "name" : "Invoices",
+    "description" : "Factures de commission, relevés de paiement et identité de facturation"
+  } ],
   "paths" : {
     "/api/v1/ugc/campaigns/{id}" : {
       "get" : {
@@ -297,6 +301,52 @@
         }
       }
     },
+    "/api/v1/me/billing-profile" : {
+      "get" : {
+        "tags" : [ "Invoices" ],
+        "summary" : "Mon identité de facturation (nom légal, matricule fiscal, adresse) ; 404 tant qu'elle n'est pas saisie",
+        "operationId" : "myBillingProfile",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingProfileView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Invoices" ],
+        "summary" : "Enregistre mon identité de facturation (copiée sur les prochains documents ; les anciens ne changent pas)",
+        "operationId" : "saveBillingProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BillingProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingProfileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{id}" : {
       "get" : {
         "tags" : [ "jobs" ],
@@ -574,6 +624,92 @@
         }
       }
     },
+    "/api/v1/creators/me/enrichment" : {
+      "put" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Remplace compétences, langues, secteurs, vidéo de présentation et délai habituel",
+        "operationId" : "updateEnrichment",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnrichmentUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatorEnrichmentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/case-studies/{caseStudyId}" : {
+      "put" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Modifie une de mes études de cas (404 si elle n'est pas à moi)",
+        "operationId" : "updateCaseStudy",
+        "parameters" : [ {
+          "name" : "caseStudyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CaseStudyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaseStudyView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Retire une de mes études de cas (404 si elle n'est pas à moi)",
+        "operationId" : "deleteCaseStudy",
+        "parameters" : [ {
+          "name" : "caseStudyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/creators/me/availability" : {
       "put" : {
         "tags" : [ "creator profile" ],
@@ -716,6 +852,533 @@
         }
       }
     },
+    "/api/v1/brands/me/favorites/{creatorId}" : {
+      "put" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Ajoute un créateur vérifié aux favoris (sans effet s'il y est déjà ; 422 FAVORITE_LIMIT_REACHED à 500)",
+        "operationId" : "addFavoriteCreator",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Retire un créateur des favoris (sans effet s'il n'y est pas)",
+        "operationId" : "removeFavoriteCreator",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/creator-lists/{listId}" : {
+      "put" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Renomme une de mes listes (404 si elle n'est pas à moi)",
+        "operationId" : "renameCreatorList",
+        "parameters" : [ {
+          "name" : "listId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreatorListRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatorListView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Supprime une de mes listes (404 si elle n'est pas à moi)",
+        "operationId" : "deleteCreatorList",
+        "parameters" : [ {
+          "name" : "listId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/creator-lists/{listId}/creators/{creatorId}" : {
+      "put" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Ajoute un créateur vérifié à une de mes listes (sans effet s'il y est ; 422 LIST_FULL à 200)",
+        "operationId" : "addCreatorToList",
+        "parameters" : [ {
+          "name" : "listId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Retire un créateur d'une de mes listes (sans effet s'il n'y est pas)",
+        "operationId" : "removeCreatorFromList",
+        "parameters" : [ {
+          "name" : "listId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/tasks/{taskId}" : {
+      "put" : {
+        "tags" : [ "project board" ],
+        "summary" : "Modifie une tâche (marque)",
+        "operationId" : "updateProjectTask",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectTaskView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "project board" ],
+        "summary" : "Supprime une tâche (marque, ou créateur qui l'a créée)",
+        "operationId" : "deleteProjectTask",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}" : {
+      "put" : {
+        "tags" : [ "project board" ],
+        "summary" : "Modifie un jalon (marque ; 409 MILESTONE_LOCKED une fois approuvé)",
+        "operationId" : "updateMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MilestoneRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "project board" ],
+        "summary" : "Supprime un jalon non approuvé (ses tâches restent, détachées)",
+        "operationId" : "deleteMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/meetings/{meetingId}" : {
+      "put" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Modifie un rendez-vous (organisateur ou marque) ; un nouvel horaire redemande la réponse de chacun",
+        "operationId" : "updateProjectMeeting",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "meetingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MeetingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeetingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts/{contractId}" : {
+      "get" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Un contrat : texte, conditions, signatures et empreinte (404 pour le contrat d'un autre créateur)",
+        "operationId" : "projectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Modifie les conditions d'un brouillon (le texte est rendu à nouveau depuis le modèle)",
+        "operationId" : "updateProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractTerms"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Supprime un brouillon",
+        "operationId" : "deleteProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Mon agence (propriétaire ou membre actif), parts comprises ; 404 si je n'en ai pas",
+        "operationId" : "myAgency",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Modifie le profil de mon agence et son responsable de compte (propriétaire)",
+        "operationId" : "updateMyAgency",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencyUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/shares" : {
+      "put" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Fixe la part de chaque membre actif (somme 100 %) ; n'agit que sur les réservations futures",
+        "operationId" : "setAgencyShares",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencySharesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/settings/{key}" : {
       "put" : {
         "tags" : [ "admin" ],
@@ -781,6 +1444,63 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contract-templates/{templateId}" : {
+      "put" : {
+        "tags" : [ "contract templates" ],
+        "summary" : "Modifie un modèle : les contrats déjà proposés ou signés gardent leur texte gelé",
+        "operationId" : "updateContractTemplate",
+        "parameters" : [ {
+          "name" : "templateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractTemplateView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "contract templates" ],
+        "summary" : "Supprime un modèle (les contrats existants ne sont pas touchés)",
+        "operationId" : "deleteContractTemplate",
+        "parameters" : [ {
+          "name" : "templateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -1459,6 +2179,44 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/UgcDeliverableView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews/{reviewId}/reply" : {
+      "post" : {
+        "tags" : [ "public-reviews" ],
+        "summary" : "Répond une fois à un avis reçu (créateur ou marque évalué ; 409 REVIEW_ALREADY_REPLIED ensuite)",
+        "operationId" : "replyToReview",
+        "parameters" : [ {
+          "name" : "reviewId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewReplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicReviewView"
                 }
               }
             }
@@ -2577,6 +3335,64 @@
         }
       }
     },
+    "/api/v1/creators/me/certifications" : {
+      "post" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Ajoute une certification (10 au plus ; 422 CERTIFICATION_LIMIT_REACHED ensuite)",
+        "operationId" : "addCertification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CertificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/case-studies" : {
+      "post" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Ajoute une étude de cas (10 au plus ; 422 CASE_STUDY_LIMIT_REACHED ensuite)",
+        "operationId" : "addCaseStudy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CaseStudyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaseStudyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/conversations/{id}/uploads/presign" : {
       "post" : {
         "tags" : [ "chat" ],
@@ -2955,6 +3771,76 @@
         }
       }
     },
+    "/api/v1/brands/me/recently-viewed/{creatorId}" : {
+      "post" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Note qu'un créateur vérifié vient d'être consulté (les 20 derniers sont gardés)",
+        "operationId" : "recordCreatorView",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/creator-lists" : {
+      "get" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Mes listes de créateurs, avec le nombre de créateurs de chacune",
+        "operationId" : "myCreatorLists",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CreatorListView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Crée une liste (409 LIST_NAME_TAKEN ; 422 LIST_LIMIT_REACHED à 20 listes)",
+        "operationId" : "createCreatorList",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreatorListRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatorListView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings" : {
       "get" : {
         "tags" : [ "booking" ],
@@ -3300,6 +4186,1127 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RefundView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/tasks" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "Crée une tâche (la marque l'assigne à un membre de l'équipe ; un créateur ne crée que les siennes ; 200 au plus)",
+        "operationId" : "createProjectTask",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectTaskView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/tasks/{taskId}/status" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "Change l'état d'une tâche (marque, ou créateur à qui elle est assignée)",
+        "operationId" : "setProjectTaskStatus",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectTaskStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectTaskView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "Crée un jalon (marque ; 30 au plus ; 409 PROJECT_CLOSED si la réservation est close)",
+        "operationId" : "createMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MilestoneRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}/submit" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "Un créateur de l'équipe soumet le jalon à la marque (message facultatif)",
+        "operationId" : "submitMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MilestoneNoteRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}/start" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "Démarre un jalon prévu (PLANNED → IN_PROGRESS)",
+        "operationId" : "startMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}/request-changes" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "La marque demande des changements sur un jalon soumis (message obligatoire)",
+        "operationId" : "requestMilestoneChanges",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MilestoneRequiredNoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}/comments" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "Ajoute un commentaire au fil d'un jalon",
+        "operationId" : "commentMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MilestoneRequiredNoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneEventView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}/approve" : {
+      "post" : {
+        "tags" : [ "project board" ],
+        "summary" : "La marque approuve un jalon soumis : il est ensuite verrouillé",
+        "operationId" : "approveMilestone",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MilestoneNoteRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MilestoneView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/meetings" : {
+      "get" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Rendez-vous du projet, par date (un créateur ne voit que ceux où il est invité)",
+        "operationId" : "projectMeetings",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeetingView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Planifie un rendez-vous (la marque est toujours invitée) ; sans lien fourni, une salle de visio est générée",
+        "operationId" : "createProjectMeeting",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MeetingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeetingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/meetings/{meetingId}/respond" : {
+      "post" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Accepte ou refuse un rendez-vous auquel on est invité",
+        "operationId" : "respondToProjectMeeting",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "meetingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MeetingResponseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeetingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/meetings/{meetingId}/cancel" : {
+      "post" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Annule un rendez-vous (organisateur ou marque) ; les invités sont prévenus",
+        "operationId" : "cancelProjectMeeting",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "meetingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeetingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files" : {
+      "get" : {
+        "tags" : [ "project files" ],
+        "summary" : "Fichiers du projet avec leur version courante (lien de téléchargement seulement si l'analyse antivirus est saine)",
+        "operationId" : "projectFiles",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProjectFileView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "project files" ],
+        "summary" : "Crée un fichier de projet (version 1) ; 409 PROJECT_FILE_NAME_TAKEN si le nom existe : ajouter une version",
+        "operationId" : "createProjectFile",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectFileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectFileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}/versions" : {
+      "get" : {
+        "tags" : [ "project files" ],
+        "summary" : "Historique des versions d'un fichier, de la plus récente à la plus ancienne",
+        "operationId" : "projectFileVersions",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProjectFileVersionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "project files" ],
+        "summary" : "Dépose une nouvelle version d'un fichier (50 au plus) ; les anciennes restent consultables",
+        "operationId" : "addProjectFileVersion",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectFileVersionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectFileVersionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}/versions/{versionId}/comments" : {
+      "get" : {
+        "tags" : [ "project files" ],
+        "summary" : "Commentaires d'une version, dans l'ordre de lecture (position dans la vidéo, puis date)",
+        "operationId" : "fileVersionComments",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FileCommentView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "project files" ],
+        "summary" : "Commente une version, avec une position : milliseconde d'une vidéo ou d'un son, page d'un PDF, ou point d'une image (une seule ; 422 *_NOT_APPLICABLE sinon)",
+        "operationId" : "commentFileVersion",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FileCommentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileCommentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}/versions/{versionId}/comments/{commentId}/resolve" : {
+      "post" : {
+        "tags" : [ "project files" ],
+        "summary" : "Marque un commentaire comme résolu",
+        "operationId" : "resolveFileComment",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "commentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileCommentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}/versions/{versionId}/comments/{commentId}/reopen" : {
+      "post" : {
+        "tags" : [ "project files" ],
+        "summary" : "Rouvre un commentaire résolu",
+        "operationId" : "reopenFileComment",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "commentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileCommentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files/presign" : {
+      "post" : {
+        "tags" : [ "project files" ],
+        "summary" : "URL pré-signée pour envoyer un fichier du projet directement dans le stockage",
+        "operationId" : "presignProjectUpload",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PresignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PresignedUpload"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts" : {
+      "get" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Contrats de la réservation (un créateur ne voit que les siens)",
+        "operationId" : "projectContracts",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ContractSummaryView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Prépare un brouillon pour un créateur de l'équipe, depuis un modèle actif (409 s'il existe déjà un contrat vivant)",
+        "operationId" : "createProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts/{contractId}/withdraw" : {
+      "post" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Retire une proposition non encore signée : on peut en préparer une nouvelle version",
+        "operationId" : "withdrawProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts/{contractId}/sign" : {
+      "post" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Le créateur signe son contrat (nom saisi et acceptation explicite) ; 409 CONTRACT_TAMPERED si le contenu a changé",
+        "operationId" : "signProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractSignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts/{contractId}/propose" : {
+      "post" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "La marque signe et propose le contrat : le contenu est gelé avec son empreinte SHA-256",
+        "operationId" : "proposeProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractSignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts/{contractId}/decline" : {
+      "post" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Le créateur refuse son contrat avec un motif",
+        "operationId" : "declineProjectContract",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractDeclineRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractView"
                 }
               }
             }
@@ -3681,6 +5688,125 @@
         "security" : [ ]
       }
     },
+    "/api/v1/agency-invitations/{id}/decline" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Refuse une invitation",
+        "operationId" : "declineAgencyInvitation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/agency-invitations/{id}/accept" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Accepte une invitation : je rejoins l'agence avec une part de 0 % jusqu'à ce que le propriétaire la fixe",
+        "operationId" : "acceptAgencyInvitation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Crée mon agence (je suis propriétaire, avec 100 % des revenus)",
+        "operationId" : "createAgency",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencyCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/members" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Invite un créateur dans mon agence (propriétaire)",
+        "operationId" : "inviteAgencyMember",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgencyInviteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agencies/me/leave" : {
+      "post" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Quitte mon agence (impossible pour le propriétaire)",
+        "operationId" : "leaveAgency",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/admin/ugc/campaign-creators/{id}/refund" : {
       "post" : {
         "tags" : [ "admin" ],
@@ -3889,6 +6015,55 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AdminCreatorView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contract-templates" : {
+      "get" : {
+        "tags" : [ "contract templates" ],
+        "summary" : "Tous les modèles de contrat, actifs ou non",
+        "operationId" : "adminContractTemplates",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ContractTemplateView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "contract templates" ],
+        "summary" : "Crée un modèle (422 TEMPLATE_UNKNOWN_VARIABLE si une variable {{...}} est inconnue)",
+        "operationId" : "createContractTemplate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContractTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractTemplateView"
                 }
               }
             }
@@ -4598,6 +6773,94 @@
         }
       }
     },
+    "/api/v1/invoices" : {
+      "get" : {
+        "tags" : [ "Invoices" ],
+        "summary" : "Mes factures de commission et relevés de paiement (du plus récent au plus ancien)",
+        "operationId" : "myInvoices",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoiceId}/pdf" : {
+      "get" : {
+        "tags" : [ "Invoices" ],
+        "summary" : "Un document en PDF (destinataire ou admin ; 404 pour un tiers)",
+        "operationId" : "invoicePdf",
+        "parameters" : [ {
+          "name" : "invoiceId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health" : {
       "get" : {
         "tags" : [ "health" ],
@@ -4694,6 +6957,58 @@
             "minLength" : 0
           }
         }, {
+          "name" : "skill",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^([a-z]{2})?$"
+          }
+        }, {
+          "name" : "sector",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "FASHION", "BEAUTY", "FOOD", "TECH", "TRAVEL", "SPORT", "HEALTH", "HOME", "AUTOMOTIVE", "FINANCE", "EDUCATION", "ENTERTAINMENT", "REAL_ESTATE", "NONPROFIT", "OTHER" ]
+          }
+        }, {
+          "name" : "maxTurnaroundDays",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "minRating",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "maximum" : 5.0,
+            "minimum" : 0.0
+          }
+        }, {
+          "name" : "badge",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "VERIFIED", "TOP_CREATOR", "FAST_RESPONDER", "RELIABLE" ]
+          }
+        }, {
           "name" : "page",
           "in" : "query",
           "description" : "Zero-based page index (0..N)",
@@ -4760,6 +7075,121 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CreatorView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/{creatorId}/reviews" : {
+      "get" : {
+        "tags" : [ "public-reviews" ],
+        "summary" : "Avis reçus par un créateur (profil visible seulement), du plus récent au plus ancien, avec sa réponse",
+        "operationId" : "creatorReviews",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponsePublicReviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/{creatorId}/enrichment" : {
+      "get" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Profil enrichi d'un créateur (compétences, langues, certifications, études de cas) avec taux de réussite, temps de réponse et badges calculés par le serveur ; profil visible seulement",
+        "operationId" : "creatorEnrichment",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatorEnrichmentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/{creatorId}/agency" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Profil public de l'agence dont ce créateur est propriétaire (sans pourcentages) ; 404 sinon",
+        "operationId" : "creatorAgency",
+        "parameters" : [ {
+          "name" : "creatorId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgencyPublicView"
                 }
               }
             }
@@ -4958,6 +7388,79 @@
         }
       }
     },
+    "/api/v1/creators/me/agency-payouts" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Ce que j'ai reçu en tant que membre d'une agence, part libérée par part libérée",
+        "operationId" : "myAgencyPayouts",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAgencyPayoutView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/agency-invitations" : {
+      "get" : {
+        "tags" : [ "agencies" ],
+        "summary" : "Mes invitations à rejoindre une agence",
+        "operationId" : "agencyInvitations",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AgencyInvitationView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/conversations" : {
       "get" : {
         "tags" : [ "chat" ],
@@ -4980,6 +7483,28 @@
         }
       }
     },
+    "/api/v1/contract-templates" : {
+      "get" : {
+        "tags" : [ "contract templates" ],
+        "summary" : "Modèles de contrat actifs (texte avec variables), par code et langue",
+        "operationId" : "activeContractTemplates",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ContractTemplateView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaign-sizes" : {
       "get" : {
         "tags" : [ "catalog" ],
@@ -4994,6 +7519,54 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/CampaignSizeView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calendar" : {
+      "get" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Mon agenda sur [from, to[ (62 jours au plus), tous projets confondus",
+        "operationId" : "myCalendar",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "tzOffsetMinutes",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CalendarItemView"
                   }
                 }
               }
@@ -5064,6 +7637,325 @@
         }
       }
     },
+    "/api/v1/brands/{brandId}/reviews" : {
+      "get" : {
+        "tags" : [ "public-reviews" ],
+        "summary" : "Avis reçus par une marque (donnés par les créateurs), du plus récent au plus ancien, avec sa réponse",
+        "operationId" : "brandReviews",
+        "parameters" : [ {
+          "name" : "brandId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponsePublicReviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brandId}/public" : {
+      "get" : {
+        "tags" : [ "brand public page" ],
+        "summary" : "Page publique d'une marque : identité, note, missions publiées et délai moyen de paiement",
+        "operationId" : "brandPublicPage",
+        "parameters" : [ {
+          "name" : "brandId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BrandPublicView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brandId}/jobs" : {
+      "get" : {
+        "tags" : [ "brand public page" ],
+        "summary" : "Historique public des missions d'une marque (ouvertes et pourvues), de la plus récente à la plus ancienne",
+        "operationId" : "brandPublicJobs",
+        "parameters" : [ {
+          "name" : "brandId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/recommended-creators" : {
+      "get" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Créateurs recommandés (10 au plus) : mêmes métiers que mes favoris, consultations et réservations, les mieux notés",
+        "operationId" : "recommendedCreators",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CreatorSummaryView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/recently-viewed" : {
+      "get" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Créateurs que j'ai consultés récemment, du plus récent au plus ancien (20 au plus)",
+        "operationId" : "recentlyViewedCreators",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CreatorSummaryView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/favorites" : {
+      "get" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Mes créateurs favoris, du plus récent au plus ancien",
+        "operationId" : "myFavoriteCreators",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseCreatorSummaryView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/favorite-ids" : {
+      "get" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Identifiants de mes créateurs favoris (pour afficher le cœur)",
+        "operationId" : "myFavoriteIds",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FavoriteIdsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/creator-lists/{listId}/creators" : {
+      "get" : {
+        "tags" : [ "brand collections" ],
+        "summary" : "Créateurs d'une de mes listes, du plus récemment ajouté au plus ancien",
+        "operationId" : "creatorsOfList",
+        "parameters" : [ {
+          "name" : "listId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseCreatorSummaryView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/{id}" : {
       "get" : {
         "tags" : [ "booking" ],
@@ -5115,6 +8007,203 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/StatusHistoryView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project" : {
+      "get" : {
+        "tags" : [ "project board" ],
+        "summary" : "Tableau de projet : jalons, tâches et si la réservation est encore modifiable (404 pour un tiers)",
+        "operationId" : "projectBoard",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectBoardView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/milestones/{milestoneId}/events" : {
+      "get" : {
+        "tags" : [ "project board" ],
+        "summary" : "Fil de validation d'un jalon : soumissions, décisions et commentaires, dans l'ordre",
+        "operationId" : "milestoneEvents",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "milestoneId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MilestoneEventView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/meetings/{meetingId}/ics" : {
+      "get" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Le rendez-vous au format iCalendar (.ics), à ajouter à l'agenda du téléphone",
+        "operationId" : "projectMeetingIcs",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "meetingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/contracts/{contractId}/pdf" : {
+      "get" : {
+        "tags" : [ "project contracts" ],
+        "summary" : "Le contrat en PDF (texte, signatures, empreinte)",
+        "operationId" : "projectContractPdf",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "contractId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/calendar" : {
+      "get" : {
+        "tags" : [ "project meetings" ],
+        "summary" : "Calendrier du projet sur [from, to[ (62 jours au plus) : rendez-vous, échéances de jalons et de tâches, tournage ; tzOffsetMinutes = décalage du fuseau de l'utilisateur par rapport à UTC",
+        "operationId" : "projectCalendar",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "tzOffsetMinutes",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CalendarItemView"
                   }
                 }
               }
@@ -5262,6 +8351,73 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseAdminPaymentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invoices" : {
+      "get" : {
+        "tags" : [ "Invoices" ],
+        "summary" : "Tous les documents émis, filtrés par type et par année",
+        "operationId" : "adminInvoices",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT" ]
+          }
+        }, {
+          "name" : "year",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseInvoiceView"
                 }
               }
             }
@@ -5624,106 +8780,134 @@
         }
       }
     },
-    "/api/v1/agencies" : {
-      "post" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Crée mon agence (je suis propriétaire, avec 100 % des revenus)",
-        "operationId" : "createAgency",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AgencyCreateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
+    "/api/v1/creators/me/certifications/{certificationId}" : {
+      "delete" : {
+        "tags" : [ "creator enrichment" ],
+        "summary" : "Retire une de mes certifications (404 si elle n'est pas à moi)",
+        "operationId" : "deleteCertification",
+        "parameters" : [ {
+          "name" : "certificationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
-          "201" : {
-            "description" : "Created",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
     },
-    "/api/v1/agencies/me" : {
-      "get" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Mon agence (propriétaire ou membre actif), parts comprises ; 404 si je n'en ai pas",
-        "operationId" : "myAgency",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}" : {
+      "delete" : {
+        "tags" : [ "project files" ],
+        "summary" : "Supprime un fichier de projet avec ses versions et commentaires (la marque, ou son auteur)",
+        "operationId" : "deleteProjectFile",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
           }
-        }
-      },
-      "put" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Modifie le profil de mon agence et son responsable de compte (propriétaire)",
-        "operationId" : "updateMyAgency",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AgencyUpdateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
     },
-    "/api/v1/agencies/me/members" : {
-      "post" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Invite un créateur dans mon agence (propriétaire)",
-        "operationId" : "inviteAgencyMember",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AgencyInviteRequest"
-              }
-            }
-          },
-          "required" : true
-        },
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}/versions/{versionId}" : {
+      "delete" : {
+        "tags" : [ "project files" ],
+        "summary" : "Supprime une version et ses commentaires (la marque, ou celui qui l'a déposée) ; 409 LAST_VERSION pour la dernière",
+        "operationId" : "deleteProjectFileVersion",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/{bookingId}/project/files/{fileId}/versions/{versionId}/comments/{commentId}" : {
+      "delete" : {
+        "tags" : [ "project files" ],
+        "summary" : "Supprime un commentaire (la marque, ou son auteur)",
+        "operationId" : "deleteFileComment",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "commentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -5749,197 +8933,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/agencies/me/shares" : {
-      "put" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Fixe la part de chaque membre actif (somme 100 %) ; n'agit que sur les réservations futures",
-        "operationId" : "setAgencyShares",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AgencySharesRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/agencies/me/leave" : {
-      "post" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Quitte mon agence (impossible pour le propriétaire)",
-        "operationId" : "leaveAgency",
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/creators/me/agency-invitations" : {
-      "get" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Mes invitations à rejoindre une agence",
-        "operationId" : "agencyInvitations",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AgencyInvitationView"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/agency-invitations/{id}/accept" : {
-      "post" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Accepte une invitation : je rejoins l'agence avec une part de 0 % jusqu'à ce que le propriétaire la fixe",
-        "operationId" : "acceptAgencyInvitation",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/agency-invitations/{id}/decline" : {
-      "post" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Refuse une invitation",
-        "operationId" : "declineAgencyInvitation",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/creators/{creatorId}/agency" : {
-      "get" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Profil public de l'agence dont ce créateur est propriétaire (sans pourcentages) ; 404 sinon",
-        "operationId" : "creatorAgency",
-        "parameters" : [ {
-          "name" : "creatorId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AgencyPublicView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/creators/me/agency-payouts" : {
-      "get" : {
-        "tags" : [ "agencies" ],
-        "summary" : "Ce que j'ai reçu en tant que membre d'une agence, part libérée par part libérée",
-        "operationId" : "myAgencyPayouts",
-        "parameters" : [ {
-          "name" : "page",
-          "in" : "query",
-          "description" : "Zero-based page index (0..N)",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "default" : 0,
-            "minimum" : 0
-          }
-        }, {
-          "name" : "size",
-          "in" : "query",
-          "description" : "The size of the page to be returned",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "default" : 20,
-            "minimum" : 1
-          }
-        }, {
-          "name" : "sort",
-          "in" : "query",
-          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
-          "required" : false,
-          "schema" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseAgencyPayoutView"
                 }
               }
             }
@@ -6379,6 +9372,49 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "BillingProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "legalName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "taxId" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "address" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "country" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z]{2}$"
+          }
+        },
+        "required" : [ "address", "country", "legalName" ]
+      },
+      "BillingProfileView" : {
+        "type" : "object",
+        "properties" : {
+          "legalName" : {
+            "type" : "string"
+          },
+          "taxId" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "country" : {
+            "type" : "string"
           }
         }
       },
@@ -7177,6 +10213,225 @@
           }
         }
       },
+      "EnrichmentUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "skills" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 40,
+              "minLength" : 0
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "languages" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "^[a-z]{2}$"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "sectors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "FASHION", "BEAUTY", "FOOD", "TECH", "TRAVEL", "SPORT", "HEALTH", "HOME", "AUTOMOTIVE", "FINANCE", "EDUCATION", "ENTERTAINMENT", "REAL_ESTATE", "NONPROFIT", "OTHER" ]
+            },
+            "maxItems" : 8,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "introVideoUrl" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^(https?://\\S+)?$"
+          },
+          "turnaroundDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          }
+        }
+      },
+      "CaseStudyView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "clientName" : {
+            "type" : "string"
+          },
+          "challenge" : {
+            "type" : "string"
+          },
+          "solution" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string"
+          },
+          "linkUrl" : {
+            "type" : "string"
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "CertificationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "issuer" : {
+            "type" : "string"
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "credentialUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CreatorEnrichmentView" : {
+        "type" : "object",
+        "properties" : {
+          "skills" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "languages" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sectors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "FASHION", "BEAUTY", "FOOD", "TECH", "TRAVEL", "SPORT", "HEALTH", "HOME", "AUTOMOTIVE", "FINANCE", "EDUCATION", "ENTERTAINMENT", "REAL_ESTATE", "NONPROFIT", "OTHER" ]
+            },
+            "uniqueItems" : true
+          },
+          "introVideoUrl" : {
+            "type" : "string"
+          },
+          "turnaroundDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "certifications" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificationView"
+            }
+          },
+          "caseStudies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CaseStudyView"
+            }
+          },
+          "stats" : {
+            "$ref" : "#/components/schemas/CreatorStatsView"
+          },
+          "badges" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "VERIFIED", "TOP_CREATOR", "FAST_RESPONDER", "RELIABLE" ]
+            }
+          }
+        }
+      },
+      "CreatorStatsView" : {
+        "type" : "object",
+        "properties" : {
+          "completedBookings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "finishedBookings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "successPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "respondedInvitations" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "avgResponseHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "CaseStudyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "clientName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "challenge" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "solution" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "result" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "linkUrl" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^(https?://\\S+)?$"
+          }
+        },
+        "required" : [ "title" ]
+      },
       "AvailabilityEntry" : {
         "type" : "object",
         "properties" : {
@@ -7358,6 +10613,572 @@
           }
         }
       },
+      "CreatorListRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "CreatorListView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProjectTaskRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "milestoneId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "assigneeCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "title" ]
+      },
+      "ProjectTaskView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "milestoneId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "assigneeCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "assigneeName" : {
+            "type" : "string"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "TODO", "DOING", "DONE" ]
+          },
+          "canDelete" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "MilestoneRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "title" ]
+      },
+      "MilestoneView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PLANNED", "IN_PROGRESS", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED" ]
+          },
+          "taskCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "doneTaskCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "eventCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "MeetingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 480,
+            "minimum" : 15
+          },
+          "creatorIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "meetingUrl" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^(https://\\S+)?$"
+          }
+        },
+        "required" : [ "durationMinutes", "startsAt", "title" ]
+      },
+      "MeetingAttendeeView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "response" : {
+            "type" : "string",
+            "enum" : [ "INVITED", "ACCEPTED", "DECLINED" ]
+          },
+          "you" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "MeetingView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "meetingUrl" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SCHEDULED", "CANCELLED" ]
+          },
+          "organizerName" : {
+            "type" : "string"
+          },
+          "organizerRole" : {
+            "type" : "string"
+          },
+          "attendees" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MeetingAttendeeView"
+            }
+          },
+          "myResponse" : {
+            "type" : "string",
+            "enum" : [ "INVITED", "ACCEPTED", "DECLINED" ]
+          },
+          "canManage" : {
+            "type" : "boolean"
+          },
+          "conflicts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ContractTerms" : {
+        "type" : "object",
+        "properties" : {
+          "usageScopes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SOCIAL", "WEBSITE", "PAID_ADS", "PRINT", "TV", "EMAIL", "IN_STORE" ]
+            },
+            "maxItems" : 7,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "territoryCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "^[A-Z]{2}$"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          },
+          "perpetual" : {
+            "type" : "boolean"
+          },
+          "usageMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 600,
+            "minimum" : 1
+          },
+          "exclusivityMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 120,
+            "minimum" : 0
+          },
+          "exclusivityNote" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "exclusivityMonths", "usageScopes" ]
+      },
+      "ContractSignatureView" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string"
+          },
+          "signedName" : {
+            "type" : "string"
+          },
+          "signedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ContractView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorName" : {
+            "type" : "string"
+          },
+          "templateId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "usageScopes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SOCIAL", "WEBSITE", "PAID_ADS", "PRINT", "TV", "EMAIL", "IN_STORE" ]
+            },
+            "uniqueItems" : true
+          },
+          "territoryCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "worldwide" : {
+            "type" : "boolean"
+          },
+          "perpetual" : {
+            "type" : "boolean"
+          },
+          "usageMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exclusivityMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exclusivityNote" : {
+            "type" : "string"
+          },
+          "fee" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PROPOSED", "SIGNED", "DECLINED", "WITHDRAWN" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "contentHash" : {
+            "type" : "string"
+          },
+          "proposedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "declineReason" : {
+            "type" : "string"
+          },
+          "declinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "signatures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContractSignatureView"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AgencyUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "accountManagerCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "AgencyMemberView" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creator" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "INVITED", "ACTIVE", "DECLINED", "LEFT", "REMOVED" ]
+          },
+          "shareBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "owner" : {
+            "type" : "boolean"
+          },
+          "accountManager" : {
+            "type" : "boolean"
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AgencyView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "ownerCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "accountManagerCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ownedByMe" : {
+            "type" : "boolean"
+          },
+          "myShareBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgencyMemberView"
+            }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AgencyShareRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shareBps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "creatorId" ]
+      },
+      "AgencySharesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "shares" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgencyShareRequest"
+            },
+            "minItems" : 1
+          }
+        },
+        "required" : [ "shares" ]
+      },
       "SettingUpdate" : {
         "type" : "object",
         "properties" : {
@@ -7433,6 +11254,60 @@
           },
           "currency" : {
             "type" : "string"
+          }
+        }
+      },
+      "ContractTemplateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[A-Z_]+$"
+          },
+          "language" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(fr|en)$"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 20000,
+            "minLength" : 20
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "body", "code", "language", "title" ]
+      },
+      "ContractTemplateView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
           }
         }
       },
@@ -7942,6 +11817,50 @@
         },
         "required" : [ "storageKey", "type" ]
       },
+      "ReviewReplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reply" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reply" ]
+      },
+      "PublicReviewView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "comment" : {
+            "type" : "string"
+          },
+          "reviewerName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reply" : {
+            "type" : "string"
+          },
+          "repliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "canReply" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ReportRequest" : {
         "type" : "object",
         "properties" : {
@@ -8351,6 +12270,34 @@
             "type" : "boolean"
           }
         }
+      },
+      "CertificationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "issuer" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2100,
+            "minimum" : 1970
+          },
+          "credentialUrl" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^(https?://\\S+)?$"
+          }
+        },
+        "required" : [ "name" ]
       },
       "SendMessageRequest" : {
         "type" : "object",
@@ -8776,6 +12723,13 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "reply" : {
+            "type" : "string"
+          },
+          "repliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -8818,6 +12772,345 @@
             "format" : "date-time"
           }
         }
+      },
+      "ProjectTaskStatusRequest" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "TODO", "DOING", "DONE" ]
+          }
+        },
+        "required" : [ "status" ]
+      },
+      "MilestoneNoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        }
+      },
+      "MilestoneRequiredNoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "message" ]
+      },
+      "MilestoneEventView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "APPROVED", "CHANGES_REQUESTED", "COMMENT" ]
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "authorRole" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "MeetingResponseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accept" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "accept" ]
+      },
+      "ProjectFileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "storageKey" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name", "storageKey" ]
+      },
+      "ProjectFileView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "currentVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "versionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "currentVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mediaType" : {
+            "type" : "string",
+            "enum" : [ "IMAGE", "VIDEO", "AUDIO", "DOCUMENT" ]
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scanStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "CLEAN", "INFECTED", "ERROR" ]
+          },
+          "downloadUrl" : {
+            "type" : "string"
+          },
+          "uploadedByName" : {
+            "type" : "string"
+          },
+          "openCommentCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canDelete" : {
+            "type" : "boolean"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProjectFileVersionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "storageKey" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "storageKey" ]
+      },
+      "ProjectFileVersionView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "versionNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mediaType" : {
+            "type" : "string",
+            "enum" : [ "IMAGE", "VIDEO", "AUDIO", "DOCUMENT" ]
+          },
+          "mimeType" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scanStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "CLEAN", "INFECTED", "ERROR" ]
+          },
+          "downloadUrl" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "uploadedByName" : {
+            "type" : "string"
+          },
+          "uploadedByRole" : {
+            "type" : "string"
+          },
+          "commentCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "openCommentCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canDelete" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "FileCommentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "timecodeMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1
+          },
+          "pinX" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          },
+          "pinY" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "message" ]
+      },
+      "FileCommentView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "versionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "timecodeMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pinX" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pinY" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "resolved" : {
+            "type" : "boolean"
+          },
+          "canDelete" : {
+            "type" : "boolean"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "authorRole" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resolvedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ContractCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "templateId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "terms" : {
+            "$ref" : "#/components/schemas/ContractTerms"
+          }
+        },
+        "required" : [ "creatorId", "templateId", "terms" ]
+      },
+      "ContractSignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "signedName" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "accepted" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "accepted", "signedName" ]
+      },
+      "ContractDeclineRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "DeliveryFileRequest" : {
         "type" : "object",
@@ -9011,6 +13304,32 @@
         },
         "required" : [ "email", "password" ]
       },
+      "AgencyCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "AgencyInviteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "creatorId" ]
+      },
       "RemoveCreatorRequest" : {
         "type" : "object",
         "properties" : {
@@ -9110,7 +13429,7 @@
           },
           "purpose" : {
             "type" : "string",
-            "enum" : [ "PORTFOLIO", "DELIVERY", "UGC_DELIVERABLE", "CHAT" ]
+            "enum" : [ "PORTFOLIO", "DELIVERY", "UGC_DELIVERABLE", "CHAT", "PROJECT" ]
           },
           "scanStatus" : {
             "type" : "string",
@@ -9913,6 +14232,100 @@
           }
         }
       },
+      "InvoiceView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT" ]
+          },
+          "issuedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "gross" : {
+            "type" : "number"
+          },
+          "commissionTtc" : {
+            "type" : "number"
+          },
+          "commissionHt" : {
+            "type" : "number"
+          },
+          "vatPercent" : {
+            "type" : "number"
+          },
+          "vatAmount" : {
+            "type" : "number"
+          },
+          "netPaid" : {
+            "type" : "number"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "issuerName" : {
+            "type" : "string"
+          },
+          "issuerTaxId" : {
+            "type" : "string"
+          },
+          "recipientName" : {
+            "type" : "string"
+          },
+          "recipientTaxId" : {
+            "type" : "string"
+          },
+          "recipientAddress" : {
+            "type" : "string"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ugcCampaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "PageResponseInvoiceView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InvoiceView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "HealthResponse" : {
         "type" : "object",
         "properties" : {
@@ -10047,6 +14460,60 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "PageResponsePublicReviewView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicReviewView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AgencyPublicView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "accountManager" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarketplaceCreatorView"
+            }
           }
         }
       },
@@ -10186,6 +14653,89 @@
           }
         }
       },
+      "AgencyPayoutView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gross" : {
+            "type" : "number"
+          },
+          "platformFee" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "releasedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PageResponseAgencyPayoutView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgencyPayoutView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AgencyInvitationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "agencyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "agencyName" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/MarketplaceCreatorView"
+          },
+          "invitedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ConversationView" : {
         "type" : "object",
         "properties" : {
@@ -10305,6 +14855,47 @@
           }
         }
       },
+      "CalendarItemView" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MEETING", "MILESTONE", "TASK", "SHOOT" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingTitle" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "allDay" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "PageResponseBriefView" : {
         "type" : "object",
         "properties" : {
@@ -10329,6 +14920,80 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "BrandPublicView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "industry" : {
+            "type" : "string"
+          },
+          "website" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "logoUrl" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "ratingAvg" : {
+            "type" : "number"
+          },
+          "ratingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stats" : {
+            "$ref" : "#/components/schemas/BrandStatsView"
+          }
+        }
+      },
+      "BrandStatsView" : {
+        "type" : "object",
+        "properties" : {
+          "publishedJobs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "filledJobs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "completedBookings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paidBookings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "avgPaymentHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "FavoriteIdsView" : {
+        "type" : "object",
+        "properties" : {
+          "creatorIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
           }
         }
       },
@@ -10423,6 +15088,71 @@
             "type" : "string"
           },
           "changedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProjectBoardView" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "open" : {
+            "type" : "boolean"
+          },
+          "milestones" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MilestoneView"
+            }
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectTaskView"
+            }
+          }
+        }
+      },
+      "ContractSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorName" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PROPOSED", "SIGNED", "DECLINED", "WITHDRAWN" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "signedByBrand" : {
+            "type" : "boolean"
+          },
+          "signedByCreator" : {
+            "type" : "boolean"
+          },
+          "proposedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
             "type" : "string",
             "format" : "date-time"
           }
@@ -10848,261 +15578,6 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AuditLogView"
-            }
-          },
-          "page" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "totalElements" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "totalPages" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "AgencyCreateRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "maxLength" : 120,
-            "minLength" : 0
-          },
-          "description" : {
-            "type" : "string",
-            "maxLength" : 2000,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "name" ]
-      },
-      "AgencyUpdateRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "maxLength" : 120,
-            "minLength" : 0
-          },
-          "description" : {
-            "type" : "string",
-            "maxLength" : 2000,
-            "minLength" : 0
-          },
-          "accountManagerCreatorId" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        },
-        "required" : [ "name" ]
-      },
-      "AgencyInviteRequest" : {
-        "type" : "object",
-        "properties" : {
-          "creatorId" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        },
-        "required" : [ "creatorId" ]
-      },
-      "AgencyShareRequest" : {
-        "type" : "object",
-        "properties" : {
-          "creatorId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "shareBps" : {
-            "type" : "integer",
-            "format" : "int32",
-            "maximum" : 10000,
-            "minimum" : 0
-          }
-        },
-        "required" : [ "creatorId" ]
-      },
-      "AgencySharesRequest" : {
-        "type" : "object",
-        "properties" : {
-          "shares" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AgencyShareRequest"
-            },
-            "minItems" : 1
-          }
-        },
-        "required" : [ "shares" ]
-      },
-      "AgencyMemberView" : {
-        "type" : "object",
-        "properties" : {
-          "memberId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "creator" : {
-            "$ref" : "#/components/schemas/MarketplaceCreatorView"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "INVITED", "ACTIVE", "DECLINED", "LEFT", "REMOVED" ]
-          },
-          "shareBps" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "owner" : {
-            "type" : "boolean"
-          },
-          "accountManager" : {
-            "type" : "boolean"
-          },
-          "joinedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
-      },
-      "AgencyView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "ownerCreatorId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "accountManagerCreatorId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "ownedByMe" : {
-            "type" : "boolean"
-          },
-          "myShareBps" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "members" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AgencyMemberView"
-            }
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
-      },
-      "AgencyPublicView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "owner" : {
-            "$ref" : "#/components/schemas/MarketplaceCreatorView"
-          },
-          "accountManager" : {
-            "$ref" : "#/components/schemas/MarketplaceCreatorView"
-          },
-          "members" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/MarketplaceCreatorView"
-            }
-          }
-        }
-      },
-      "AgencyInvitationView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "agencyId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "agencyName" : {
-            "type" : "string"
-          },
-          "owner" : {
-            "$ref" : "#/components/schemas/MarketplaceCreatorView"
-          },
-          "invitedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
-      },
-      "AgencyPayoutView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "bookingId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "gross" : {
-            "type" : "number"
-          },
-          "platformFee" : {
-            "type" : "number"
-          },
-          "net" : {
-            "type" : "number"
-          },
-          "currency" : {
-            "type" : "string"
-          },
-          "releasedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
-      },
-      "PageResponseAgencyPayoutView" : {
-        "type" : "object",
-        "properties" : {
-          "content" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AgencyPayoutView"
             }
           },
           "page" : {

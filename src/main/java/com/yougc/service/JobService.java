@@ -189,6 +189,23 @@ public class JobService {
         return page(jobs.findAll(spec, safe), actor);
     }
 
+    /**
+     * Historique public des missions d'une marque : ouvertes (encore dans leurs délais) et pourvues. Les missions
+     * fermées ou annulées ne sont visibles que de leurs candidats ou de la marque.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<JobView> ofBrand(Actor actor, UUID brandId, Pageable pageable) {
+        brands.userIdOfBrand(brandId); // 404 si la marque n'existe pas
+        LocalDate today = today();
+        Specification<JobPost> spec = (root, query, cb) -> cb.and(cb.equal(root.get("brandId"), brandId),
+                cb.or(cb.equal(root.get("status"), JobStatus.FILLED),
+                        cb.and(cb.equal(root.get("status"), JobStatus.OPEN),
+                                cb.or(cb.isNull(root.get("applyUntil")),
+                                        cb.greaterThanOrEqualTo(root.<LocalDate>get("applyUntil"), today)))));
+        Pageable safe = PageRequests.sanitize(pageable, JOB_SORT, Sort.by(Sort.Direction.DESC, "createdAt"), "id");
+        return page(jobs.findAll(spec, safe), actor);
+    }
+
     @Transactional(readOnly = true)
     public JobView get(Actor actor, UUID jobId) {
         JobPost job = jobs.findById(jobId).orElseThrow(() -> new ResourceNotFoundException("job", jobId));

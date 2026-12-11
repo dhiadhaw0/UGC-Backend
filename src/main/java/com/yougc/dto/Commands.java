@@ -2,9 +2,13 @@ package com.yougc.dto;
 
 import com.yougc.enums.BudgetTier;
 import com.yougc.enums.CreativeRole;
+import com.yougc.enums.CreatorBadge;
+import com.yougc.enums.Sector;
 import com.yougc.enums.VerificationStatus;
 import com.yougc.enums.AvailabilityKind;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -101,6 +105,12 @@ public final class Commands {
             Boolean available,
             LocalDate availableFrom,
             LocalDate availableTo,
-            @Size(max = 100) String q) {
+            @Size(max = 100) String q,
+            @Size(max = 40) String skill,
+            @Pattern(regexp = "^([a-z]{2})?$", message = "must be a 2-letter lowercase ISO 639-1 code") String language,
+            Sector sector,
+            @Min(1) @Max(365) Integer maxTurnaroundDays,
+            @DecimalMin("0") @DecimalMax("5") BigDecimal minRating,
+            CreatorBadge badge) {
     }
 }

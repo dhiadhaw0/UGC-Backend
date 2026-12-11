@@ -10,6 +10,11 @@ import com.yougc.enums.VerificationStatus;
 import com.yougc.mapper.ProfileMapper;
 import com.yougc.repository.CreatorRepository;
 import com.yougc.util.PageRequests;
+import com.yougc.enums.CreatorBadge;
+import com.yougc.enums.Sector;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -20,6 +25,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,10 +97,42 @@ public class CreatorSearchService {
                 where.add(cb.or(
                         cb.like(cb.lower(root.get("displayName")), like, '\\'),
                         cb.like(cb.lower(root.get("username")), like, '\\'),
-                        cb.like(cb.lower(root.get("location")), like, '\\')));
+                        cb.like(cb.lower(root.get("location")), like, '\\'),
+                        cb.like(cb.lower(root.get("bio")), like, '\\'),
+                        skillLike(query, cb, root, like)));
+            }
+            if (c.skill() != null && !c.skill().isBlank()) {
+                where.add(skillLike(query, cb, root, "%" + escape(c.skill().trim().toLowerCase(Locale.ROOT)) + "%"));
+            }
+            if (c.language() != null && !c.language().isBlank()) {
+                where.add(cb.isMember(c.language(), root.<Set<String>>get("languages")));
+            }
+            if (c.sector() != null) {
+                where.add(cb.isMember(c.sector(), root.<Set<Sector>>get("sectors")));
+            }
+            if (c.badge() != null) {
+                where.add(cb.isMember(c.badge(), root.<Set<CreatorBadge>>get("badges")));
+            }
+            if (c.maxTurnaroundDays() != null) {
+                // un créateur sans délai déclaré ne répond pas à « livre en N jours au plus »
+                where.add(cb.lessThanOrEqualTo(root.<Integer>get("turnaroundDays"), c.maxTurnaroundDays()));
+            }
+            if (c.minRating() != null) {
+                where.add(cb.greaterThan(root.<Integer>get("ratingCount"), 0));
+                where.add(cb.greaterThanOrEqualTo(root.<BigDecimal>get("ratingAvg"), c.minRating()));
             }
             return cb.and(where.toArray(new Predicate[0]));
         };
+    }
+
+    /** Une compétence du créateur contient le texte (sous-requête : pas de jointure, la pagination reste exacte). */
+    private static Predicate skillLike(CriteriaQuery<?> query, CriteriaBuilder cb, Root<Creator> root, String like) {
+        Subquery<Long> sq = query.subquery(Long.class);
+        Root<Creator> other = sq.from(Creator.class);
+        Join<Creator, String> skill = other.join("skills");
+        sq.select(cb.literal(1L)).where(cb.equal(other.get("id"), root.get("id")),
+                cb.like(cb.lower(skill), like, '\\'));
+        return cb.exists(sq);
     }
 
     private static String escape(String s) {

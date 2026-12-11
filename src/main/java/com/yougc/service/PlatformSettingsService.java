@@ -93,6 +93,11 @@ public class PlatformSettingsService {
         public static final String UGC_SHORTLIST_BUFFER_PERCENT = "ugc_shortlist_buffer_percent";
         public static final String AI_ENABLED = "ai_enabled";
         public static final String UGC_BENCHMARK_CPM = "ugc_benchmark_cpm";
+        public static final String INVOICING_ENABLED = "invoicing_enabled";
+        public static final String INVOICE_VAT_PERCENT = "invoice_vat_percent";
+        public static final String INVOICE_ISSUER_NAME = "invoice_issuer_name";
+        public static final String INVOICE_ISSUER_TAX_ID = "invoice_issuer_tax_id";
+        public static final String INVOICE_ISSUER_ADDRESS = "invoice_issuer_address";
 
         private Keys() {
         }
