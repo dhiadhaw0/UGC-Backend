@@ -20,7 +20,7 @@ import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.repository.RefundRepository;
-import com.yougc.service.StripeGateway.PaymentIntentData;
+import com.yougc.service.PaymentGateway.PaymentSession;
 import com.yougc.util.Cents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,7 +49,7 @@ public class PaymentService {
     private final RefundRepository refunds;
     private final BookingService bookings;
     private final CreatorProfileService creatorProfiles;
-    private final StripeGateway stripe;
+    private final PaymentGateways gateways;
     private final LedgerService ledger;
     private final PaymentStateMachine machine;
     private final IdempotencyService idempotency;
@@ -59,7 +59,7 @@ public class PaymentService {
     private final Clock clock;
 
     public PaymentService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
-                          BookingService bookings, CreatorProfileService creatorProfiles, StripeGateway stripe,
+                          BookingService bookings, CreatorProfileService creatorProfiles, PaymentGateways gateways,
                           LedgerService ledger, PaymentStateMachine machine, IdempotencyService idempotency,
                           EscrowService escrow, CampaignPaymentService campaignPayments, ApplicationEventPublisher events, Clock clock) {
         this.payments = payments;
@@ -67,7 +67,7 @@ public class PaymentService {
         this.refunds = refunds;
         this.bookings = bookings;
         this.creatorProfiles = creatorProfiles;
-        this.stripe = stripe;
+        this.gateways = gateways;
         this.ledger = ledger;
         this.machine = machine;
         this.idempotency = idempotency;
@@ -101,7 +101,7 @@ public class PaymentService {
             if (existing.getStatus() != PaymentStatus.PENDING) {
                 throw new ConflictException("PAYMENT_ALREADY_PROCESSED", "This booking is already paid (" + existing.getStatus() + ")");
             }
-            PaymentIntentData pi = stripe.retrievePaymentIntent(existing.getStripePaymentIntentId());
+            PaymentSession pi = gateways.forProvider(existing.getProvider()).retrievePayment(existing.getStripePaymentIntentId());
             return payIntentView(existing, pi);
         }
         if (!info.readyToPay()) {
@@ -110,16 +110,17 @@ public class PaymentService {
         }
         Payment payment = payments.saveAndFlush(new Payment(bookingId, info.brandId(), info.totalCost(),
                 info.platformFee(), info.currency()));
-        PaymentIntentData pi = stripe.createPaymentIntent(Cents.of(payment.getAmount(), payment.getCurrency()), payment.getCurrency(),
+        PaymentGateway gateway = gateways.active();
+        PaymentSession pi = gateway.createPayment(Cents.of(payment.getAmount(), payment.getCurrency()), payment.getCurrency(),
                 "booking_" + bookingId,
                 Map.of("booking_id", bookingId.toString(), "payment_id", payment.getId().toString()),
                 "pay-" + payment.getId());
-        payment.attachPaymentIntent(pi.id());
+        payment.attachPaymentIntent(gateway.provider(), pi.id());
         payments.flush();
         return payIntentView(payment, pi);
     }
 
-    private static PayIntentView payIntentView(Payment p, PaymentIntentData pi) {
+    private static PayIntentView payIntentView(Payment p, PaymentSession pi) {
         return new PayIntentView(p.getId(), pi.id(), pi.clientSecret(), p.getAmount(), p.getCurrency(), p.getStatus());
     }
 

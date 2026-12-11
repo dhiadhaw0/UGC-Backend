@@ -88,6 +88,18 @@ services:
     ports:
       - "8000:8000"
 
+  # Microservice de matching d'équipes (FastAPI + LightGBM), un service = un modèle = un port (8001).
+  # Démarrage : docker compose --profile ai up -d matching-service  (MATCHING_SERVICE_TOKEN à définir dans .env ;
+  # sans lui le service démarre mais refuse tout appel).
+  matching-service:
+    profiles: ["ai"]
+    build: ./matching-service
+    container_name: yougc-matching
+    environment:
+      MATCHING_SERVICE_TOKEN: ${MATCHING_SERVICE_TOKEN:-}
+    ports:
+      - "8001:8001"
+
 volumes:
   clamav-data:
   postgres-data:

@@ -21,7 +21,7 @@ import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.repository.CampaignCreatorRepository;
 import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
-import com.yougc.service.StripeGateway.PaymentIntentData;
+import com.yougc.service.PaymentGateway.PaymentSession;
 import com.yougc.util.Cents;
 import com.yougc.util.Currencies;
 import org.slf4j.Logger;
@@ -52,7 +52,7 @@ public class CampaignPaymentService {
     private final PaymentSplitRepository splits;
     private final CampaignCreatorRepository campaignCreators;
     private final UgcCampaignService campaigns;
-    private final StripeGateway stripe;
+    private final PaymentGateways gateways;
     private final LedgerService ledger;
     private final EscrowService escrow;
     private final IdempotencyService idempotency;
@@ -63,7 +63,7 @@ public class CampaignPaymentService {
     private final ApplicationEventPublisher events;
 
     public CampaignPaymentService(PaymentRepository payments, PaymentSplitRepository splits, CampaignCreatorRepository campaignCreators,
-                                  UgcCampaignService campaigns, StripeGateway stripe,
+                                  UgcCampaignService campaigns, PaymentGateways gateways,
                                   LedgerService ledger, EscrowService escrow, IdempotencyService idempotency,
                                   PlatformSettingsService settings, BrandProfileService brands, CampaignCreatorStateMachine creatorMachine,
                                   CampaignDisputeService campaignDisputes, ApplicationEventPublisher events) {
@@ -71,7 +71,7 @@ public class CampaignPaymentService {
         this.splits = splits;
         this.campaignCreators = campaignCreators;
         this.campaigns = campaigns;
-        this.stripe = stripe;
+        this.gateways = gateways;
         this.ledger = ledger;
         this.escrow = escrow;
         this.idempotency = idempotency;
@@ -104,7 +104,7 @@ public class CampaignPaymentService {
             if (existing.getStatus() != PaymentStatus.PENDING) {
                 throw new ConflictException("PAYMENT_ALREADY_PROCESSED", "This campaign is already funded (" + existing.getStatus() + ")");
             }
-            return payIntentView(existing, stripe.retrievePaymentIntent(existing.getStripePaymentIntentId()));
+            return payIntentView(existing, gateways.forProvider(existing.getProvider()).retrievePayment(existing.getStripePaymentIntentId()));
         }
         if (campaign.getStatus() != CampaignStatus.MATCHING) {
             throw new ConflictException("CAMPAIGN_NOT_READY_FOR_PAYMENT", "A campaign is funded while it is in MATCHING (it is " + campaign.getStatus() + ")");
@@ -119,14 +119,15 @@ public class CampaignPaymentService {
         BigDecimal fee = amount.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
                 .divide(BigDecimal.valueOf(100), Currencies.decimals(campaign.getCurrency()), RoundingMode.HALF_UP);
         Payment payment = payments.saveAndFlush(Payment.forCampaign(campaignId, brands.brandIdOf(actor.userId()), amount, fee, campaign.getCurrency()));
-        PaymentIntentData pi = stripe.createPaymentIntent(Cents.of(amount, payment.getCurrency()), payment.getCurrency(), "campaign_" + campaignId,
+        PaymentGateway gateway = gateways.active();
+        PaymentSession pi = gateway.createPayment(Cents.of(amount, payment.getCurrency()), payment.getCurrency(), "campaign_" + campaignId,
                 Map.of("campaign_id", campaignId.toString(), "payment_id", payment.getId().toString()), "pay-" + payment.getId());
-        payment.attachPaymentIntent(pi.id());
+        payment.attachPaymentIntent(gateway.provider(), pi.id());
         payments.flush();
         return payIntentView(payment, pi);
     }
 
-    private static PayIntentView payIntentView(Payment p, PaymentIntentData pi) {
+    private static PayIntentView payIntentView(Payment p, PaymentSession pi) {
         return new PayIntentView(p.getId(), pi.id(), pi.clientSecret(), p.getAmount(), p.getCurrency(), p.getStatus());
     }
 

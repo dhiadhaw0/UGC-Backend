@@ -56,3 +56,24 @@ jobs:
       # Les tests de contrat lisent contracts/ à la racine du dépôt (les mêmes fichiers que les tests Java).
       - name: Test the AI service
         run: python -m pytest -q
+
+  matching-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: matching-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: matching-service/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Test the matching service (including parity with the notebook)
+        run: python -m pytest -q

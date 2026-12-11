@@ -1,0 +1,360 @@
+{
+  "version": "1.0.0",
+  "variant": "B",
+  "features": {
+    "A": [
+      "brief_budget_log",
+      "brief_lead_time_days",
+      "brief_timeline_days",
+      "brand_past_bookings",
+      "slot_quantity",
+      "slot_role_code",
+      "brand_industry_code",
+      "production_category_code",
+      "proximity",
+      "sector_match",
+      "style_match",
+      "language_match",
+      "is_primary",
+      "rate_to_slot_budget_ratio",
+      "rate_position_in_tier",
+      "creator_quote",
+      "creator_tier_code",
+      "creator_country_code",
+      "creator_experience_years",
+      "exp_missing",
+      "creator_rating_avg",
+      "creator_rating_count_log",
+      "cold_start",
+      "creator_turnaround_days",
+      "turnaround_missing",
+      "creator_account_age_days",
+      "creator_n_past_bookings",
+      "creator_portfolio_items",
+      "creator_skills_count",
+      "grp_n_candidates_log",
+      "grp_quote_ratio_median",
+      "grp_quote_pct_rank",
+      "grp_rating_z",
+      "grp_rating_pct_rank"
+    ],
+    "B": [
+      "brief_budget_log",
+      "brief_lead_time_days",
+      "brief_timeline_days",
+      "brand_past_bookings",
+      "slot_quantity",
+      "slot_role_code",
+      "brand_industry_code",
+      "production_category_code",
+      "proximity",
+      "sector_match",
+      "style_match",
+      "language_match",
+      "is_primary",
+      "rate_to_slot_budget_ratio",
+      "rate_position_in_tier",
+      "creator_quote",
+      "creator_tier_code",
+      "creator_country_code",
+      "creator_experience_years",
+      "exp_missing",
+      "creator_rating_avg",
+      "creator_rating_count_log",
+      "cold_start",
+      "creator_turnaround_days",
+      "turnaround_missing",
+      "creator_account_age_days",
+      "creator_n_past_bookings",
+      "creator_portfolio_items",
+      "creator_skills_count",
+      "grp_n_candidates_log",
+      "grp_quote_ratio_median",
+      "grp_quote_pct_rank",
+      "grp_rating_z",
+      "grp_rating_pct_rank",
+      "creator_invite_accept_rate_90d",
+      "creator_on_time_rate",
+      "creator_avg_revisions",
+      "creator_dispute_count",
+      "creator_response_time_hours",
+      "creator_follower_growth_30d_pct",
+      "creator_comment_like_ratio",
+      "creator_duplicate_portfolio_flag"
+    ]
+  },
+  "categorical": [
+    "slot_role_code",
+    "brand_industry_code",
+    "production_category_code",
+    "creator_tier_code",
+    "creator_country_code"
+  ],
+  "vocab": {
+    "slot_role": [
+      "AUDIO",
+      "DA",
+      "EDITOR",
+      "MODEL",
+      "MUA",
+      "PHOTOGRAPHER",
+      "PRODUCER",
+      "STYLIST",
+      "UGC_CREATOR",
+      "VIDEOGRAPHER"
+    ],
+    "brand_industry": [
+      "AUTOMOTIVE",
+      "BEAUTY",
+      "EDUCATION",
+      "ENTERTAINMENT",
+      "FASHION",
+      "FINANCE",
+      "FOOD",
+      "HEALTH",
+      "HOME",
+      "NONPROFIT",
+      "OTHER",
+      "REAL_ESTATE",
+      "SPORT",
+      "TECH",
+      "TRAVEL"
+    ],
+    "production_category": [
+      "AUDIO",
+      "CAMPAIGN",
+      "CAMPAIGN_PHOTO",
+      "EVENT",
+      "FASHION",
+      "PORTRAIT",
+      "PRODUCT",
+      "UGC",
+      "VIDEO"
+    ],
+    "creator_tier": [
+      "NANO",
+      "MICRO",
+      "MID",
+      "MACRO",
+      "CELEB"
+    ],
+    "creator_country": [
+      "TN",
+      "FR",
+      "MA",
+      "DZ"
+    ]
+  },
+  "impute": {
+    "brief_budget_log": 6.510856375950025,
+    "brief_lead_time_days": 63.0,
+    "brief_timeline_days": 16.0,
+    "brand_past_bookings": 3.0,
+    "slot_quantity": 1.0,
+    "proximity": 0.0,
+    "sector_match": 0.0,
+    "style_match": 0.0,
+    "language_match": 1.0,
+    "is_primary": 1.0,
+    "rate_to_slot_budget_ratio": 0.5752771851245957,
+    "rate_position_in_tier": 0.5,
+    "creator_quote": 341.0,
+    "creator_experience_years": 3.4,
+    "exp_missing": 0.0,
+    "creator_rating_avg": 3.7,
+    "creator_rating_count_log": 1.3862943611198906,
+    "cold_start": 0.0,
+    "creator_turnaround_days": 8.0,
+    "turnaround_missing": 0.0,
+    "creator_account_age_days": 749.0,
+    "creator_n_past_bookings": 3.0,
+    "creator_portfolio_items": 6.0,
+    "creator_skills_count": 6.0,
+    "grp_n_candidates_log": 4.330733340286331,
+    "grp_quote_ratio_median": 1.0,
+    "grp_quote_pct_rank": 0.5089285714285714,
+    "grp_rating_z": 0.3993579572184192,
+    "grp_rating_pct_rank": 0.5089285714285714,
+    "creator_invite_accept_rate_90d": 0.734,
+    "creator_on_time_rate": 0.653,
+    "creator_avg_revisions": 0.5,
+    "creator_dispute_count": 0.0,
+    "creator_response_time_hours": 6.7,
+    "creator_follower_growth_30d_pct": 8.33,
+    "creator_comment_like_ratio": 0.0489,
+    "creator_duplicate_portfolio_flag": 0.0
+  },
+  "bounds": {
+    "brief_budget_log": [
+      4.3247946887187485,
+      9.338821533624722
+    ],
+    "brief_lead_time_days": [
+      3.0,
+      120.0
+    ],
+    "brief_timeline_days": [
+      1.0,
+      30.0
+    ],
+    "brand_past_bookings": [
+      0.0,
+      8.0
+    ],
+    "slot_quantity": [
+      1.0,
+      2.0
+    ],
+    "proximity": [
+      0.0,
+      2.0
+    ],
+    "sector_match": [
+      0.0,
+      1.0
+    ],
+    "style_match": [
+      0.0,
+      1.0
+    ],
+    "language_match": [
+      0.0,
+      1.0
+    ],
+    "is_primary": [
+      0.0,
+      1.0
+    ],
+    "rate_to_slot_budget_ratio": [
+      0.05077881619937695,
+      2.845329952968842
+    ],
+    "rate_position_in_tier": [
+      0.0,
+      1.0
+    ],
+    "creator_quote": [
+      69.0,
+      1844.0
+    ],
+    "creator_experience_years": [
+      0.2,
+      14.6
+    ],
+    "exp_missing": [
+      0.0,
+      1.0
+    ],
+    "creator_rating_avg": [
+      0.0,
+      5.0
+    ],
+    "creator_rating_count_log": [
+      0.0,
+      2.4849066497880004
+    ],
+    "cold_start": [
+      0.0,
+      1.0
+    ],
+    "creator_turnaround_days": [
+      1.0,
+      14.0
+    ],
+    "turnaround_missing": [
+      0.0,
+      1.0
+    ],
+    "creator_account_age_days": [
+      17.0,
+      1492.0
+    ],
+    "creator_n_past_bookings": [
+      0.0,
+      10.0
+    ],
+    "creator_portfolio_items": [
+      1.0,
+      13.0
+    ],
+    "creator_skills_count": [
+      1.0,
+      11.0
+    ],
+    "grp_n_candidates_log": [
+      2.3978952727983707,
+      5.713732805509369
+    ],
+    "grp_quote_ratio_median": [
+      0.33798348596540156,
+      2.5950316675677763
+    ],
+    "grp_quote_pct_rank": [
+      0.013157894736842105,
+      1.0
+    ],
+    "grp_rating_z": [
+      -2.0838508907608846,
+      1.254340478262442
+    ],
+    "grp_rating_pct_rank": [
+      0.013157894736842105,
+      1.0
+    ],
+    "creator_invite_accept_rate_90d": [
+      0.24,
+      1.0
+    ],
+    "creator_on_time_rate": [
+      0.46,
+      0.822
+    ],
+    "creator_avg_revisions": [
+      0.03,
+      2.88625
+    ],
+    "creator_dispute_count": [
+      0.0,
+      1.0
+    ],
+    "creator_response_time_hours": [
+      0.4,
+      29.2
+    ],
+    "creator_follower_growth_30d_pct": [
+      -7.07,
+      246.62
+    ],
+    "creator_comment_like_ratio": [
+      0.0023,
+      0.0797
+    ],
+    "creator_duplicate_portfolio_flag": [
+      0.0,
+      1.0
+    ]
+  },
+  "derivations": {
+    "brief_budget_log": "log(1 + montant du budget du poste) ; montant = brief_budget_amount x slot_budget_share",
+    "proximity": "règle exacte du code : 2 si libellés identiques après trim et minuscules, 1 si inclusion, 0 sinon",
+    "sector_match": "1 si le secteur du brand_industry figure dans creator_sectors (séparateur |)",
+    "style_match": "1 si creator_style = brief_style",
+    "language_match": "1 si 'fr' figure dans creator_languages",
+    "is_primary": "1 si creator_primary_role = slot_role",
+    "rate_to_slot_budget_ratio": "creator_quote / (budget du poste)",
+    "rate_position_in_tier": "clip((creator_quote - role_rate_ref_min) / (role_rate_ref_max - role_rate_ref_min), 0, 1)",
+    "creator_rating_count_log": "log(1 + creator_rating_count)",
+    "cold_start": "1 si creator_rating_count = 0",
+    "exp_missing": "1 si creator_experience_years manquant (avant imputation)",
+    "turnaround_missing": "1 si creator_turnaround_days manquant (avant imputation)",
+    "grp_n_candidates_log": "log(1 + nombre de candidats du groupe)",
+    "grp_quote_ratio_median": "creator_quote / médiane des tarifs du groupe",
+    "grp_quote_pct_rank": "rang percentile du tarif dans le groupe (1 = le plus cher)",
+    "grp_rating_z": "(note - moyenne du groupe) / écart-type du groupe ; 0 si écart-type nul ; note manquante = 0",
+    "grp_rating_pct_rank": "rang percentile de la note dans le groupe"
+  },
+  "score_transform": "sigmoid(raw_lightgbm)",
+  "data_sha256_csv": "408e4500c70cfa26c30529c1630ed759b935069a1b4405006d6fe913403db924",
+  "training_split": "chronologique 70 % (par date de brief)",
+  "dataset": "SYNTHÉTIQUE"
+}

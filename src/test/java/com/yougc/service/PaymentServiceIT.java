@@ -90,6 +90,10 @@ class PaymentServiceIT extends AbstractPaymentTest {
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_name = 'payments'", String.class))
                 .noneMatch(c -> c.contains("secret") || c.contains("card"));
 
+        // la passerelle qui a ouvert le paiement est retenue : annulation et remboursement repartiront par elle
+        assertThat(jdbc.queryForObject("SELECT provider FROM payments WHERE booking_id = ?", String.class,
+                UUID.fromString(s.bookingId))).isEqualTo("STRIPE");
+
         JsonNode payment = payment(s.brand, s.bookingId);
         assertThat(payment.get("status").asText()).isEqualTo("PENDING");
         assertThat(payment.get("amount").decimalValue()).isEqualByComparingTo("800");

@@ -49,6 +49,9 @@ class PayoutAccountServiceIT extends AbstractPaymentTest {
         assertThat(link.get("expiresAt").asText()).isNotBlank();
         assertThat(link.get("account").get("onboardingStatus").asText()).isEqualTo("PENDING");
         assertThat(link.get("account").get("payoutsEnabled").asBoolean()).isFalse();
+        // le compte retient la passerelle qui l'a ouvert (les virements repartiront par elle)
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM creator_payout_accounts WHERE provider = 'STRIPE'", Integer.class))
+                .isPositive();
         var created = stripeCalls("/v1/accounts");
         assertThat(created).hasSize(1);
         assertThat(form(created.get(0))).containsEntry("type", "express").containsEntry("capabilities[transfers][requested]", "true")

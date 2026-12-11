@@ -1,5 +1,6 @@
 package com.yougc.entity;
 
+import com.yougc.enums.PaymentProvider;
 import com.yougc.enums.PaymentStatus;
 import com.yougc.util.Currencies;
 import jakarta.persistence.Column;
@@ -45,6 +46,12 @@ public class Payment extends VersionedEntity {
     @Column(name = "status", nullable = false)
     private PaymentStatus status = PaymentStatus.PENDING;
 
+    /** Passerelle qui a encaissé : annulation et remboursement repartent toujours par elle. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "provider", nullable = false)
+    private PaymentProvider provider = PaymentProvider.STRIPE;
+
+    /** Référence du paiement chez la passerelle (colonne historique, nommée d'après Stripe). */
     @Column(name = "stripe_payment_intent_id")
     private String stripePaymentIntentId;
 
@@ -71,7 +78,8 @@ public class Payment extends VersionedEntity {
         return p;
     }
 
-    public void attachPaymentIntent(String paymentIntentId) {
+    public void attachPaymentIntent(PaymentProvider provider, String paymentIntentId) {
+        this.provider = provider;
         this.stripePaymentIntentId = paymentIntentId;
     }
 
@@ -110,6 +118,10 @@ public class Payment extends VersionedEntity {
 
     public PaymentStatus getStatus() {
         return status;
+    }
+
+    public PaymentProvider getProvider() {
+        return provider;
     }
 
     public String getStripePaymentIntentId() {

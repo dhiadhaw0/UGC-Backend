@@ -2,6 +2,7 @@ package com.yougc.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yougc.config.StripeProperties;
+import com.yougc.enums.PaymentProvider;
 import com.yougc.exception.ApiException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
@@ -34,25 +35,9 @@ import java.util.concurrent.TimeUnit;
  * Aucune donnée de carte ne transite ici : le client confirme le PaymentIntent avec Stripe Elements.
  */
 @Service
-public class StripeGateway {
+public class StripeGateway implements PaymentGateway {
 
     private static final Logger log = LoggerFactory.getLogger(StripeGateway.class);
-
-    public record PaymentIntentData(String id, String clientSecret, String status, long amount) {
-    }
-
-    public record TransferData(String id, long amount) {
-    }
-
-    public record RefundData(String id, String status) {
-    }
-
-    public record AccountData(String id, boolean chargesEnabled, boolean payoutsEnabled, boolean detailsSubmitted,
-                              boolean restricted) {
-    }
-
-    public record AccountLinkData(String url, Instant expiresAt) {
-    }
 
     private final StripeProperties props;
     private final RestClient client;
@@ -80,10 +65,16 @@ public class StripeGateway {
                 .build();
     }
 
+    @Override
+    public PaymentProvider provider() {
+        return PaymentProvider.STRIPE;
+    }
+
     // ------------------------------------------------------------------ opérations
 
-    public PaymentIntentData createPaymentIntent(long amountCents, String currency, String transferGroup,
-                                                 Map<String, String> metadata, String idempotencyKey) {
+    @Override
+    public PaymentSession createPayment(long amountCents, String currency, String transferGroup,
+                                        Map<String, String> metadata, String idempotencyKey) {
         MultiValueMap<String, String> f = new LinkedMultiValueMap<>();
         f.add("amount", Long.toString(amountCents));
         f.add("currency", currency.toLowerCase(Locale.ROOT));
@@ -93,15 +84,18 @@ public class StripeGateway {
         return toPaymentIntent(post("/v1/payment_intents", f, idempotencyKey));
     }
 
-    public PaymentIntentData retrievePaymentIntent(String id) {
+    @Override
+    public PaymentSession retrievePayment(String id) {
         return toPaymentIntent(get("/v1/payment_intents/" + id));
     }
 
-    public PaymentIntentData cancelPaymentIntent(String id, String idempotencyKey) {
+    @Override
+    public PaymentSession cancelPayment(String id, String idempotencyKey) {
         return toPaymentIntent(post("/v1/payment_intents/" + id + "/cancel", new LinkedMultiValueMap<>(), idempotencyKey));
     }
 
     /** Transfert de la plateforme vers le compte connecté du créateur (libération du séquestre). */
+    @Override
     public TransferData createTransfer(long amountCents, String currency, String destinationAccount,
                                        String transferGroup, Map<String, String> metadata, String idempotencyKey) {
         MultiValueMap<String, String> f = new LinkedMultiValueMap<>();
@@ -114,6 +108,7 @@ public class StripeGateway {
         return new TransferData(text(n, "id"), n.path("amount").asLong());
     }
 
+    @Override
     public RefundData refund(String paymentIntentId, long amountCents, Map<String, String> metadata, String idempotencyKey) {
         MultiValueMap<String, String> f = new LinkedMultiValueMap<>();
         f.add("payment_intent", paymentIntentId);
@@ -123,7 +118,8 @@ public class StripeGateway {
         return new RefundData(text(n, "id"), n.path("status").asText("pending"));
     }
 
-    public AccountData createExpressAccount(String email, String country, Map<String, String> metadata, String idempotencyKey) {
+    @Override
+    public PayoutAccountData createPayoutAccount(String email, String country, Map<String, String> metadata, String idempotencyKey) {
         MultiValueMap<String, String> f = new LinkedMultiValueMap<>();
         f.add("type", "express");
         if (country != null) {
@@ -137,18 +133,20 @@ public class StripeGateway {
         return toAccount(post("/v1/accounts", f, idempotencyKey));
     }
 
-    public AccountData retrieveAccount(String accountId) {
+    @Override
+    public PayoutAccountData retrievePayoutAccount(String accountId) {
         return toAccount(get("/v1/accounts/" + accountId));
     }
 
-    public AccountLinkData createAccountLink(String accountId, String refreshUrl, String returnUrl) {
+    @Override
+    public OnboardingLinkData createOnboardingLink(String accountId, String refreshUrl, String returnUrl) {
         MultiValueMap<String, String> f = new LinkedMultiValueMap<>();
         f.add("account", accountId);
         f.add("refresh_url", refreshUrl);
         f.add("return_url", returnUrl);
         f.add("type", "account_onboarding");
         JsonNode n = post("/v1/account_links", f, null);
-        return new AccountLinkData(text(n, "url"), Instant.ofEpochSecond(n.path("expires_at").asLong()));
+        return new OnboardingLinkData(text(n, "url"), Instant.ofEpochSecond(n.path("expires_at").asLong()));
     }
 
     // ------------------------------------------------------------------ HTTP
@@ -271,14 +269,14 @@ public class StripeGateway {
 
     // ------------------------------------------------------------------ mapping
 
-    private static PaymentIntentData toPaymentIntent(JsonNode n) {
-        return new PaymentIntentData(text(n, "id"), n.path("client_secret").asText(null), n.path("status").asText(),
+    private static PaymentSession toPaymentIntent(JsonNode n) {
+        return new PaymentSession(text(n, "id"), n.path("client_secret").asText(null), n.path("status").asText(),
                 n.path("amount").asLong());
     }
 
-    private static AccountData toAccount(JsonNode n) {
+    private static PayoutAccountData toAccount(JsonNode n) {
         boolean restricted = n.path("requirements").hasNonNull("disabled_reason");
-        return new AccountData(text(n, "id"), n.path("charges_enabled").asBoolean(), n.path("payouts_enabled").asBoolean(),
+        return new PayoutAccountData(text(n, "id"), n.path("charges_enabled").asBoolean(), n.path("payouts_enabled").asBoolean(),
                 n.path("details_submitted").asBoolean(), restricted);
     }
 

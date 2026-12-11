@@ -29,8 +29,8 @@ import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.repository.RefundRepository;
 import com.yougc.repository.SplitPayoutRepository;
 import com.yougc.repository.UgcCampaignRepository;
-import com.yougc.service.StripeGateway.RefundData;
-import com.yougc.service.StripeGateway.TransferData;
+import com.yougc.service.PaymentGateway.RefundData;
+import com.yougc.service.PaymentGateway.TransferData;
 import com.yougc.util.Cents;
 import com.yougc.util.Currencies;
 import com.yougc.util.ShareAllocator;
@@ -74,7 +74,7 @@ public class EscrowService {
     private final PaymentSplitRepository splits;
     private final RefundRepository refunds;
     private final PayoutAccountService payouts;
-    private final StripeGateway stripe;
+    private final PaymentGateways gateways;
     private final LedgerService ledger;
     private final PaymentStateMachine machine;
     private final BookingService bookings;
@@ -89,7 +89,7 @@ public class EscrowService {
     private final SplitPayoutRepository splitPayouts;
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
-                         PayoutAccountService payouts, StripeGateway stripe, LedgerService ledger,
+                         PayoutAccountService payouts, PaymentGateways gateways, LedgerService ledger,
                          PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, DisputeRepository disputes,
                          PlatformSettingsService settings,
                          IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock,
@@ -98,7 +98,7 @@ public class EscrowService {
         this.splits = splits;
         this.refunds = refunds;
         this.payouts = payouts;
-        this.stripe = stripe;
+        this.gateways = gateways;
         this.ledger = ledger;
         this.machine = machine;
         this.bookings = bookings;
@@ -196,7 +196,7 @@ public class EscrowService {
         BigDecimal net = split.getAmount().subtract(fee);
         String transferId = null;
         if (net.signum() > 0) {
-            TransferData transfer = stripe.createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(), account.getStripeAccountId(),
+            TransferData transfer = transferGateway(payment, account).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(), account.getStripeAccountId(),
                     description,
                     Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
                             "creator_id", creatorId.toString()),
@@ -238,7 +238,7 @@ public class EscrowService {
             BigDecimal net = a.gross().subtract(fee);
             String transferId = null;
             if (net.signum() > 0) {
-                transferId = stripe.createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(),
+                transferId = transferGateway(payment, accounts.get(a.creatorId())).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(),
                         accounts.get(a.creatorId()).getStripeAccountId(), description,
                         Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
                                 "creator_id", a.creatorId().toString()),
@@ -321,7 +321,7 @@ public class EscrowService {
      */
     private Refund applyRefund(Payment payment, List<PaymentSplit> pending, BigDecimal balance, BigDecimal amount,
                                String reason, UUID requestedBy, String stripeKey) {
-        RefundData stripeRefund = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(amount, payment.getCurrency()),
+        RefundData stripeRefund = gateways.forProvider(payment.getProvider()).refund(payment.getStripePaymentIntentId(), Cents.of(amount, payment.getCurrency()),
                 Map.of("payment_id", payment.getId().toString()), stripeKey);
         RefundStatus status = refundStatus(stripeRefund);
         if (status == RefundStatus.FAILED) {
@@ -487,11 +487,23 @@ public class EscrowService {
         cancelPayment(payments.findByIdForUpdate(found.get()).orElseThrow(), "Booking cancelled");
     }
 
+    /**
+     * Passerelle qui vire les fonds d'un créateur. Elle doit être celle qui a encaissé : les fonds sont chez elle. Un
+     * compte de versement ouvert ailleurs ne peut pas recevoir ce paiement ; les fonds restent en séquestre.
+     */
+    private PaymentGateway transferGateway(Payment payment, CreatorPayoutAccount account) {
+        if (account.getProvider() != payment.getProvider()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_PROVIDER_MISMATCH",
+                    "The creator's payout account is with another payment provider than the one that collected this payment; funds stay in escrow");
+        }
+        return gateways.forProvider(payment.getProvider());
+    }
+
     /** Paiement non abouti → PaymentIntent annulé ; fonds en séquestre → remboursés moins les frais de traitement. */
     private void cancelPayment(Payment payment, String reason) {
         if (payment.getStatus() == PaymentStatus.PENDING) {
             if (payment.getStripePaymentIntentId() != null) {
-                stripe.cancelPaymentIntent(payment.getStripePaymentIntentId(), "cancel-" + payment.getId());
+                gateways.forProvider(payment.getProvider()).cancelPayment(payment.getStripePaymentIntentId(), "cancel-" + payment.getId());
             }
             machine.transition(payment, PaymentStatus.FAILED);
         } else if (payment.getStatus() == PaymentStatus.ESCROWED || payment.getStatus() == PaymentStatus.PARTIALLY_RELEASED) {
@@ -512,7 +524,7 @@ public class EscrowService {
         BigDecimal fee = balance.multiply(feePercent).divide(BigDecimal.valueOf(100), Currencies.decimals(payment.getCurrency()), RoundingMode.HALF_UP);
         BigDecimal refundAmount = balance.subtract(fee);
         if (refundAmount.signum() > 0) {
-            RefundData r = stripe.refund(payment.getStripePaymentIntentId(), Cents.of(refundAmount, payment.getCurrency()),
+            RefundData r = gateways.forProvider(payment.getProvider()).refund(payment.getStripePaymentIntentId(), Cents.of(refundAmount, payment.getCurrency()),
                     Map.of("payment_id", payment.getId().toString(), "reason", reason), "cancel-refund-" + payment.getId());
             if (refundStatus(r) == RefundStatus.FAILED) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REFUND_FAILED", "The payment provider could not refund this payment");

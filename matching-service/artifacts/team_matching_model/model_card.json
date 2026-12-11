@@ -1,0 +1,121 @@
+{
+  "modele": "LGBMRanker (LightGBM)",
+  "variante_variables": "B",
+  "meilleure_iteration_validation": 594,
+  "iterations_reentrainement_final": 683,
+  "donnees": {
+    "nom": "team_matching_dataset.csv",
+    "sha256_csv": "408e4500c70cfa26c30529c1630ed759b935069a1b4405006d6fe913403db924",
+    "nature": "SYNTHÉTIQUE",
+    "lignes": 544611,
+    "groupes": 9924
+  },
+  "decoupage": {
+    "apprentissage": 381076,
+    "validation": 80725,
+    "test": 82810,
+    "type": "chronologique par brief"
+  },
+  "metriques_test_tous_groupes": {
+    "R1 tri codé": 0.628205910262865,
+    "R2 formule": 0.4676225899759837,
+    "R3 aléatoire": 0.1589101690017093,
+    "FINAL B-LGBMRanker (réentraîné)": 0.7479805915195844
+  },
+  "difference_appariee_ndcg10": {
+    "moyenne": 0.11977468125671951,
+    "ic_bas": 0.10525143517188204,
+    "ic_haut": 0.13425865736159281,
+    "gain_relatif": 0.1906615001546249
+  },
+  "simulation_pipeline": {
+    "R1 tri codé": {
+      "briefs éligibles": 598.0,
+      "complétion équipe": 0.9698996655518395,
+      "coût moyen (équipes complètes)": 1059.739655172414,
+      "respect du budget": 1.0,
+      "part déjà retenue dans l historique": 0.3017816091954023,
+      "relevance moyenne (embauchés choisis)": 3.4391067538126365,
+      "part de nouveaux créateurs (cold start)": 0.014770114942528735
+    },
+    "R2 formule": {
+      "briefs éligibles": 598.0,
+      "complétion équipe": 0.9632107023411371,
+      "coût moyen (équipes complètes)": 1198.2934027777778,
+      "respect du budget": 1.0,
+      "part déjà retenue dans l historique": 0.20972222222222223,
+      "relevance moyenne (embauchés choisis)": 3.3977207977207975,
+      "part de nouveaux créateurs (cold start)": 0.008333333333333335
+    },
+    "R3 aléatoire": {
+      "briefs éligibles": 598.0,
+      "complétion équipe": 0.9648829431438127,
+      "coût moyen (équipes complètes)": 1199.5199306759098,
+      "respect du budget": 1.0,
+      "part déjà retenue dans l historique": 0.036106296938186025,
+      "relevance moyenne (embauchés choisis)": 3.2542372881355934,
+      "part de nouveaux créateurs (cold start)": 0.2788561525129982
+    },
+    "FINAL B-LGBMRanker (réentraîné)": {
+      "briefs éligibles": 598.0,
+      "complétion équipe": 0.9682274247491639,
+      "coût moyen (équipes complètes)": 1149.2884283246979,
+      "respect du budget": 1.0,
+      "part déjà retenue dans l historique": 0.4648244099021301,
+      "relevance moyenne (embauchés choisis)": 3.483417721518987,
+      "part de nouveaux créateurs (cold start)": 0.039723661485319514
+    }
+  },
+  "regression_match_quality": {
+    "rmse": 0.2669052613553043,
+    "mae": 0.18590135818232328,
+    "spearman": 0.1316952632049764
+  },
+  "criteres_decision": [
+    {
+      "critère": "1. gain relatif NDCG@10 >= 3 %",
+      "valeur": "+19.07%",
+      "seuil": ">= +3 %",
+      "ok": true
+    },
+    {
+      "critère": "2. borne basse IC95 de la différence > 0",
+      "valeur": "+0.1053",
+      "seuil": "> 0",
+      "ok": true
+    },
+    {
+      "critère": "3. complétion >= tri codé",
+      "valeur": "0.968 vs 0.970",
+      "seuil": ">= tri codé",
+      "ok": false
+    },
+    {
+      "critère": "4. respect du budget = 100 %",
+      "valeur": "1.0000",
+      "seuil": "= 1",
+      "ok": true
+    },
+    {
+      "critère": "5. créateurs neufs top-3 >= tri codé",
+      "valeur": "0.049 vs 0.012",
+      "seuil": ">= tri codé",
+      "ok": true
+    }
+  ],
+  "verdict": "GARDER LE TRI CODÉ",
+  "versions": {
+    "python": "3.13.18",
+    "pandas": "3.0.5",
+    "numpy": "2.5.3",
+    "lightgbm": "4.7.0",
+    "sklearn": "1.9.1"
+  },
+  "limites": [
+    "Données synthétiques : les résultats ne prouvent rien sur le monde réel.",
+    "Cible = proxy (relevance dérivée d une qualité simulée).",
+    "Biais de sélection : seuls les candidats exposés ont des résultats ; la simulation est partielle.",
+    "Pas de journalisation réelle ; la dérive de juillet 2026 est simulée.",
+    "Le rang du tri codé n est jamais une variable d entraînement."
+  ]
+}

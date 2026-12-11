@@ -46,6 +46,13 @@ class MigrationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void theProviderColumnsAreProtectedByCheckConstraints() {
+        assertThat(jdbc.queryForList("SELECT conname FROM pg_constraint WHERE conname IN "
+                + "('payments_provider_check', 'creator_payout_accounts_provider_check')", String.class))
+                .containsExactlyInAnyOrder("payments_provider_check", "creator_payout_accounts_provider_check");
+    }
+
+    @Test
     void enumColumnsAreProtectedByCheckConstraints() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
                 "INSERT INTO rate_ranges (role, budget_tier, min_rate, max_rate) VALUES ('WIZARD', 'STANDARD', 1, 2)"))

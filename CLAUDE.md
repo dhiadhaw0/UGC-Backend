@@ -55,6 +55,7 @@ financières et de booking (`VersionedEntity`), `deleted_at` (pas de suppression
 | Compiler sans tests | `./mvnw -DskipTests package` |
 | Service IA (FastAPI, `ai-service/`) : tests | `cd ai-service && python -m pytest -q` (voir `ai-service/README.md`) |
 | Service IA : docker | `docker compose --profile ai up -d` (variable `AI_SERVICE_TOKEN` requise) |
+| Microservice de matching d'équipes (`matching-service/`, port 8001, un modèle = un service) : tests / docker | `cd matching-service && python -m pytest -q` · `docker compose --profile ai up -d matching-service` (`MATCHING_SERVICE_TOKEN`) — voir `matching-service/README.md` |
 | Régénérer le schéma OpenAPI publié | `./mvnw verify -Dit.test=OpenApiIT -Dyougc.export-docs=true` puis `python ops/openapi_to_postman.py` |
 | Image de production / déploiement | `docker build -t yougc-backend .` · `docker compose -f docker-compose.prod.yml --env-file .env up -d --build` |
 

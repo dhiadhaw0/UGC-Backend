@@ -8,8 +8,8 @@ import com.yougc.enums.PayoutOnboardingStatus;
 import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.repository.CreatorPayoutAccountRepository;
 import com.yougc.repository.CreatorRepository;
-import com.yougc.service.StripeGateway.AccountData;
-import com.yougc.service.StripeGateway.AccountLinkData;
+import com.yougc.service.PaymentGateway.PayoutAccountData;
+import com.yougc.service.PaymentGateway.OnboardingLinkData;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,17 +31,17 @@ public class PayoutAccountService {
     private final CreatorPayoutAccountRepository accounts;
     private final CreatorRepository creators;
     private final UserService users;
-    private final StripeGateway stripe;
+    private final PaymentGateways gateways;
     private final PlatformSettingsService settings;
     private final String appBaseUrl;
 
     public PayoutAccountService(CreatorPayoutAccountRepository accounts, CreatorRepository creators, UserService users,
-                                StripeGateway stripe, PlatformSettingsService settings,
+                                PaymentGateways gateways, PlatformSettingsService settings,
                                 @Value("${yougc.app.base-url:http://localhost:3000}") String appBaseUrl) {
         this.accounts = accounts;
         this.creators = creators;
         this.users = users;
-        this.stripe = stripe;
+        this.gateways = gateways;
         this.settings = settings;
         this.appBaseUrl = appBaseUrl;
     }
@@ -51,11 +51,12 @@ public class PayoutAccountService {
     public OnboardingLinkView startOnboarding(UUID userId) {
         Creator creator = creatorOf(userId);
         CreatorPayoutAccount account = accounts.findByCreatorId(creator.getId()).orElseGet(() -> {
-            AccountData created = stripe.createExpressAccount(users.getById(userId).email(),
+            PaymentGateway gateway = gateways.active();
+            PayoutAccountData created = gateway.createPayoutAccount(users.getById(userId).email(),
                     creator.getCountry(), Map.of("creator_id", creator.getId().toString()), "acct-" + creator.getId());
-            return accounts.saveAndFlush(new CreatorPayoutAccount(creator.getId(), created.id()));
+            return accounts.saveAndFlush(new CreatorPayoutAccount(creator.getId(), gateway.provider(), created.id()));
         });
-        AccountLinkData link = stripe.createAccountLink(account.getStripeAccountId(),
+        OnboardingLinkData link = gateways.forProvider(account.getProvider()).createOnboardingLink(account.getStripeAccountId(),
                 appBaseUrl + "/payout/refresh", appBaseUrl + "/payout/return");
         return new OnboardingLinkView(link.url(), link.expiresAt(), toView(account));
     }
@@ -68,7 +69,7 @@ public class PayoutAccountService {
         if (account.isEmpty()) {
             return new PayoutAccountView(PayoutOnboardingStatus.NOT_STARTED, false, false, false);
         }
-        AccountData fresh = stripe.retrieveAccount(account.get().getStripeAccountId());
+        PayoutAccountData fresh = gateways.forProvider(account.get().getProvider()).retrievePayoutAccount(account.get().getStripeAccountId());
         account.get().sync(fresh.chargesEnabled(), fresh.payoutsEnabled(), fresh.detailsSubmitted(), fresh.restricted());
         return toView(account.get());
     }

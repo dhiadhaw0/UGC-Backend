@@ -1,5 +1,6 @@
 package com.yougc.entity;
 
+import com.yougc.enums.PaymentProvider;
 import com.yougc.enums.PayoutOnboardingStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.util.UUID;
 
-/** Compte Stripe Connect (Express) d'un créateur : sans {@code payouts_enabled}, il ne peut pas être payé. */
+/** Compte de versement d'un créateur chez une passerelle (Stripe Connect Express aujourd'hui) : sans {@code payouts_enabled}, il ne peut pas être payé. */
 @Entity
 @Table(name = "creator_payout_accounts")
 @SQLRestriction("deleted_at is null")
@@ -19,6 +20,11 @@ public class CreatorPayoutAccount extends BaseEntity {
     @Column(name = "creator_id", nullable = false, updatable = false)
     private UUID creatorId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "provider", nullable = false, updatable = false)
+    private PaymentProvider provider = PaymentProvider.STRIPE;
+
+    /** Référence du compte chez la passerelle (colonne historique, nommée d'après Stripe). */
     @Column(name = "stripe_account_id")
     private String stripeAccountId;
 
@@ -39,8 +45,9 @@ public class CreatorPayoutAccount extends BaseEntity {
         // JPA
     }
 
-    public CreatorPayoutAccount(UUID creatorId, String stripeAccountId) {
+    public CreatorPayoutAccount(UUID creatorId, PaymentProvider provider, String stripeAccountId) {
         this.creatorId = creatorId;
+        this.provider = provider;
         this.stripeAccountId = stripeAccountId;
         this.onboardingStatus = PayoutOnboardingStatus.PENDING;
     }
@@ -61,6 +68,10 @@ public class CreatorPayoutAccount extends BaseEntity {
 
     public UUID getCreatorId() {
         return creatorId;
+    }
+
+    public PaymentProvider getProvider() {
+        return provider;
     }
 
     public String getStripeAccountId() {
