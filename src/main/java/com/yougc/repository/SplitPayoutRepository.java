@@ -17,7 +17,7 @@ public interface SplitPayoutRepository extends JpaRepository<SplitPayout, UUID> 
 
     /** Ce qu'un créateur a reçu en tant que membre d'une agence (parts libérées uniquement). */
     @Query(value = "select new com.yougc.dto.AgencyDtos$AgencyPayoutView(o.id, p.bookingId, o.gross, o.platformFee, "
-            + "(o.gross - o.platformFee), p.currency, s.releasedAt, o.createdAt) from SplitPayout o "
+            + "o.withholdingAmount, (o.gross - o.platformFee - o.withholdingAmount), p.currency, s.releasedAt, o.createdAt) from SplitPayout o "
             + "join PaymentSplit s on s.id = o.paymentSplitId join Payment p on p.id = s.paymentId "
             + "where o.creatorId = :creatorId",
             countQuery = "select count(o) from SplitPayout o where o.creatorId = :creatorId")

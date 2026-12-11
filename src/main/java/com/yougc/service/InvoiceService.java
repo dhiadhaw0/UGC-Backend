@@ -52,7 +52,8 @@ public class InvoiceService {
     private static final Logger log = LoggerFactory.getLogger(InvoiceService.class);
     private static final ZoneId TUNIS = ZoneId.of("Africa/Tunis");
 
-    private record Payee(UUID creatorId, BigDecimal gross, BigDecimal fee) {
+    private record Payee(UUID creatorId, BigDecimal gross, BigDecimal fee, BigDecimal withholding,
+                         BigDecimal withholdingPercent) {
     }
 
     private final JdbcClient jdbc;
@@ -84,7 +85,12 @@ public class InvoiceService {
     }
 
     static String format(InvoiceKind kind, int year, int number) {
-        return (kind == InvoiceKind.COMMISSION_INVOICE ? "FA-" : "RV-") + year + "-" + String.format(Locale.ROOT, "%06d", number);
+        String prefix = switch (kind) {
+            case COMMISSION_INVOICE -> "FA-";
+            case PAYOUT_STATEMENT -> "RV-";
+            case WITHHOLDING_CERTIFICATE -> "CR-";
+        };
+        return prefix + year + "-" + String.format(Locale.ROOT, "%06d", number);
     }
 
     // ------------------------------------------------------------------ émission
@@ -111,8 +117,11 @@ public class InvoiceService {
         Payment payment = payments.findById(split.getPaymentId()).orElseThrow();
         List<SplitPayout> shared = payouts.findByPaymentSplitId(splitId);
         List<Payee> payees = shared.isEmpty()
-                ? List.of(new Payee(split.getCreatorId(), split.getAmount(), split.getPlatformFee()))
-                : shared.stream().map(p -> new Payee(p.getCreatorId(), p.getGross(), p.getPlatformFee())).toList();
+                ? List.of(new Payee(split.getCreatorId(), split.getAmount(), split.getPlatformFee(), split.getWithholdingAmount(),
+                        split.getWithholdingPercent()))
+                : shared.stream().map(p -> new Payee(p.getCreatorId(), p.getGross(), p.getPlatformFee(),
+                        p.getWithholdingAmount(),
+                        p.getWithholdingAmount().signum() > 0 ? split.getWithholdingPercent() : BigDecimal.ZERO)).toList();
         String issuerName = settings.getString(PlatformSettingsService.Keys.INVOICE_ISSUER_NAME);
         String issuerTaxId = settings.getString(PlatformSettingsService.Keys.INVOICE_ISSUER_TAX_ID);
         BigDecimal vatPercent = settings.getDecimal(PlatformSettingsService.Keys.INVOICE_VAT_PERCENT);
@@ -127,10 +136,13 @@ public class InvoiceService {
             BigDecimal ttc = payee.fee();
             BigDecimal ht = excludingVat(ttc, vatPercent, payment.getCurrency());
             BigDecimal vat = ttc.subtract(ht);
-            BigDecimal net = payee.gross().subtract(ttc);
+            BigDecimal net = payee.gross().subtract(ttc).subtract(payee.withholding());
             for (InvoiceKind kind : InvoiceKind.values()) {
                 if (kind == InvoiceKind.COMMISSION_INVOICE && ttc.signum() == 0) {
                     continue; // aucune commission retenue : rien à facturer
+                }
+                if (kind == InvoiceKind.WITHHOLDING_CERTIFICATE && payee.withholding().signum() == 0) {
+                    continue; // aucune retenue à la source : pas de certificat
                 }
                 if (exists(splitId, payee.creatorId(), kind)) {
                     continue;
@@ -191,10 +203,10 @@ public class InvoiceService {
         jdbc.sql("""
                         INSERT INTO invoices (number, kind, recipient_user_id, creator_id, payment_id, split_id, booking_id,
                             ugc_campaign_id, currency, gross, commission_ttc, commission_ht, vat_percent, vat_amount, net_paid,
-                            description, issuer_name, issuer_tax_id, issuer_address, recipient_name, recipient_tax_id,
+                            withholding_percent, withholding_amount, description, issuer_name, issuer_tax_id, issuer_address, recipient_name, recipient_tax_id,
                             recipient_address, issued_at)
                         VALUES (:number, :kind, :user, :creator, :payment, :split, :booking, :campaign, :currency, :gross,
-                            :ttc, :ht, :vatPercent, :vat, :net, :description, :issuerName, :issuerTaxId, :issuerAddress,
+                            :ttc, :ht, :vatPercent, :vat, :net, :withholdingPercent, :withholding, :description, :issuerName, :issuerTaxId, :issuerAddress,
                             :recipientName, :recipientTaxId, :recipientAddress, :issuedAt)
                         """)
                 .param("number", nextNumber(kind, year)).param("kind", kind.name())
@@ -202,7 +214,9 @@ public class InvoiceService {
                 .param("payment", payment.getId()).param("split", split.getId())
                 .param("booking", payment.getBookingId()).param("campaign", payment.getUgcCampaignId())
                 .param("currency", payment.getCurrency()).param("gross", payee.gross()).param("ttc", ttc).param("ht", ht)
-                .param("vatPercent", vatPercent).param("vat", vat).param("net", net).param("description", description)
+                .param("vatPercent", vatPercent).param("vat", vat).param("net", net)
+                .param("withholdingPercent", payee.withholdingPercent()).param("withholding", payee.withholding())
+                .param("description", description)
                 .param("issuerName", issuerName).param("issuerTaxId", issuerTaxId)
                 .param("issuerAddress", settings.getString(PlatformSettingsService.Keys.INVOICE_ISSUER_ADDRESS))
                 .param("recipientName", recipientName).param("recipientTaxId", recipientTaxId)
@@ -214,7 +228,7 @@ public class InvoiceService {
 
     private static final String SELECT = """
             SELECT id, number, kind, issued_at, currency, gross, commission_ttc, commission_ht, vat_percent, vat_amount,
-                   net_paid, description, issuer_name, issuer_tax_id, recipient_name, recipient_tax_id, recipient_address,
+                   net_paid, withholding_percent, withholding_amount, description, issuer_name, issuer_tax_id, recipient_name, recipient_tax_id, recipient_address,
                    booking_id, ugc_campaign_id
               FROM invoices
             """;
@@ -224,7 +238,8 @@ public class InvoiceService {
                 InvoiceKind.valueOf(rs.getString("kind")), rs.getTimestamp("issued_at").toInstant(),
                 rs.getString("currency").trim(), rs.getBigDecimal("gross"), rs.getBigDecimal("commission_ttc"),
                 rs.getBigDecimal("commission_ht"), rs.getBigDecimal("vat_percent"), rs.getBigDecimal("vat_amount"),
-                rs.getBigDecimal("net_paid"), rs.getString("description"), rs.getString("issuer_name"),
+                rs.getBigDecimal("net_paid"), rs.getBigDecimal("withholding_percent"),
+                rs.getBigDecimal("withholding_amount"), rs.getString("description"), rs.getString("issuer_name"),
                 rs.getString("issuer_tax_id"), rs.getString("recipient_name"), rs.getString("recipient_tax_id"),
                 rs.getString("recipient_address"), rs.getObject("booking_id", UUID.class),
                 rs.getObject("ugc_campaign_id", UUID.class));

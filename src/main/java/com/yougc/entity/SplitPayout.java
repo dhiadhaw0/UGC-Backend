@@ -23,6 +23,9 @@ public class SplitPayout extends BaseEntity {
     @Column(name = "gross", nullable = false, updatable = false, precision = 12, scale = 3)
     private BigDecimal gross;
 
+    @Column(name = "withholding_amount", nullable = false, updatable = false, precision = 12, scale = 3)
+    private BigDecimal withholdingAmount = BigDecimal.ZERO;
+
     @Column(name = "platform_fee", nullable = false, updatable = false, precision = 12, scale = 3)
     private BigDecimal platformFee;
 
@@ -33,11 +36,13 @@ public class SplitPayout extends BaseEntity {
         // JPA
     }
 
-    public SplitPayout(UUID paymentSplitId, UUID creatorId, BigDecimal gross, BigDecimal platformFee, String stripeTransferId) {
+    public SplitPayout(UUID paymentSplitId, UUID creatorId, BigDecimal gross, BigDecimal platformFee,
+                       BigDecimal withholdingAmount, String stripeTransferId) {
         this.paymentSplitId = paymentSplitId;
         this.creatorId = creatorId;
         this.gross = gross;
         this.platformFee = platformFee;
+        this.withholdingAmount = withholdingAmount;
         this.stripeTransferId = stripeTransferId;
     }
 
@@ -57,8 +62,12 @@ public class SplitPayout extends BaseEntity {
         return platformFee;
     }
 
+    public BigDecimal getWithholdingAmount() {
+        return withholdingAmount;
+    }
+
     public BigDecimal getNet() {
-        return gross.subtract(platformFee);
+        return gross.subtract(platformFee).subtract(withholdingAmount);
     }
 
     public String getStripeTransferId() {

@@ -75,6 +75,7 @@ public class EscrowService {
     private final RefundRepository refunds;
     private final PayoutAccountService payouts;
     private final PaymentGateways gateways;
+    private final WithholdingService withholding;
     private final LedgerService ledger;
     private final PaymentStateMachine machine;
     private final BookingService bookings;
@@ -89,7 +90,7 @@ public class EscrowService {
     private final SplitPayoutRepository splitPayouts;
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
-                         PayoutAccountService payouts, PaymentGateways gateways, LedgerService ledger,
+                         PayoutAccountService payouts, PaymentGateways gateways, WithholdingService withholding, LedgerService ledger,
                          PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, DisputeRepository disputes,
                          PlatformSettingsService settings,
                          IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock,
@@ -99,6 +100,7 @@ public class EscrowService {
         this.refunds = refunds;
         this.payouts = payouts;
         this.gateways = gateways;
+        this.withholding = withholding;
         this.ledger = ledger;
         this.machine = machine;
         this.bookings = bookings;
@@ -193,7 +195,8 @@ public class EscrowService {
                         "The creator has not finished the payout onboarding; funds stay in escrow"));
 
         BigDecimal fee = platformFeeOn(split.getAmount(), payment.getCurrency());
-        BigDecimal net = split.getAmount().subtract(fee);
+        WithholdingService.Result tax = withholding.forCreator(creatorId, split.getAmount(), fee, payment.getCurrency());
+        BigDecimal net = split.getAmount().subtract(fee).subtract(tax.amount()); // ce que le créateur reçoit réellement
         String transferId = null;
         if (net.signum() > 0) {
             TransferData transfer = transferGateway(payment, account).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(), account.getStripeAccountId(),
@@ -207,7 +210,10 @@ public class EscrowService {
         if (fee.signum() > 0) {
             ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.PLATFORM, fee, "Platform commission");
         }
-        split.markReleased(fee, transferId, clock.instant());
+        if (tax.amount().signum() > 0) {
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.TAX, tax.amount(), "Withholding tax on creator " + creatorId);
+        }
+        split.markReleased(fee, tax.amount(), tax.percent(), transferId, clock.instant());
         boolean allReleased = finishRelease(payment);
         return new ReleaseResult(true, split.getId(), net, fee, transferId, allReleased);
     }
@@ -231,11 +237,14 @@ public class EscrowService {
                             "A member of the agency has not finished the payout onboarding; funds stay in escrow")));
         }
         BigDecimal totalFee = BigDecimal.ZERO;
+        BigDecimal totalTax = BigDecimal.ZERO;
+        BigDecimal percentUsed = BigDecimal.ZERO;
         BigDecimal totalNet = BigDecimal.ZERO;
         String firstTransferId = null;
         for (Allocation a : allocations) {
             BigDecimal fee = platformFeeOn(a.gross(), payment.getCurrency());
-            BigDecimal net = a.gross().subtract(fee);
+            WithholdingService.Result tax = withholding.forCreator(a.creatorId(), a.gross(), fee, payment.getCurrency());
+            BigDecimal net = a.gross().subtract(fee).subtract(tax.amount());
             String transferId = null;
             if (net.signum() > 0) {
                 transferId = transferGateway(payment, accounts.get(a.creatorId())).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(),
@@ -246,14 +255,19 @@ public class EscrowService {
                 ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.CREATOR, net, "Release to creator " + a.creatorId());
                 firstTransferId = firstTransferId == null ? transferId : firstTransferId;
             }
-            splitPayouts.save(new SplitPayout(split.getId(), a.creatorId(), a.gross(), fee, transferId));
+            splitPayouts.save(new SplitPayout(split.getId(), a.creatorId(), a.gross(), fee, tax.amount(), transferId));
             totalFee = totalFee.add(fee);
+            totalTax = totalTax.add(tax.amount());
+            percentUsed = tax.amount().signum() > 0 ? tax.percent() : percentUsed;
             totalNet = totalNet.add(net);
         }
         if (totalFee.signum() > 0) {
             ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.PLATFORM, totalFee, "Platform commission");
         }
-        split.markReleased(totalFee, firstTransferId, clock.instant());
+        if (totalTax.signum() > 0) {
+            ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.TAX, totalTax, "Withholding tax on agency members");
+        }
+        split.markReleased(totalFee, totalTax, percentUsed, firstTransferId, clock.instant());
         boolean allReleased = finishRelease(payment);
         return new ReleaseResult(true, split.getId(), totalNet, totalFee, firstTransferId, allReleased);
     }

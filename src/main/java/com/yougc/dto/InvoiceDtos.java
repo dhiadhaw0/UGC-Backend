@@ -17,7 +17,8 @@ public final class InvoiceDtos {
 
     public record InvoiceView(UUID id, String number, InvoiceKind kind, Instant issuedAt, String currency,
                               BigDecimal gross, BigDecimal commissionTtc, BigDecimal commissionHt,
-                              BigDecimal vatPercent, BigDecimal vatAmount, BigDecimal netPaid, String description,
+                              BigDecimal vatPercent, BigDecimal vatAmount, BigDecimal netPaid,
+                              BigDecimal withholdingPercent, BigDecimal withholdingAmount, String description,
                               String issuerName, String issuerTaxId, String recipientName, String recipientTaxId,
                               String recipientAddress,
                               UUID bookingId, UUID ugcCampaignId) {

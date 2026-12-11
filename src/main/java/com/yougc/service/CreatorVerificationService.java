@@ -33,19 +33,30 @@ public class CreatorVerificationService {
     private final CreatorVerificationStateMachine stateMachine;
     private final ProfileMapper mapper;
     private final ApplicationEventPublisher events;
+    private final WithholdingService withholding;
 
     public CreatorVerificationService(CreatorRepository creators, CreatorVerificationStateMachine stateMachine,
-                                      ProfileMapper mapper, ApplicationEventPublisher events) {
+                                      ProfileMapper mapper, ApplicationEventPublisher events,
+                                      WithholdingService withholding) {
         this.creators = creators;
         this.stateMachine = stateMachine;
         this.mapper = mapper;
         this.events = events;
+        this.withholding = withholding;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<AdminCreatorView> list(VerificationStatus status, Pageable pageable) {
         Pageable safe = PageRequests.sanitize(pageable, SORTABLE, Sort.by(Sort.Direction.ASC, "createdAt"), "id");
         return PageResponse.from(creators.findByVerificationStatus(status, safe), mapper::toAdminView);
+    }
+
+    /** Exonère un créateur de la retenue à la source (ou la rétablit) ; la décision est auditée. */
+    @Transactional
+    public AdminCreatorView setWithholdingExemption(UUID creatorId, boolean exempt, UUID adminUserId) {
+        withholding.setExempt(adminUserId, creatorId, exempt);
+        return mapper.toAdminView(creators.findById(creatorId)
+                .orElseThrow(() -> new ResourceNotFoundException("creator", creatorId)));
     }
 
     @Transactional

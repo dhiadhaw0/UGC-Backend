@@ -1448,6 +1448,44 @@
         }
       }
     },
+    "/api/v1/admin/creators/{id}/withholding-exemption" : {
+      "put" : {
+        "tags" : [ "admin" ],
+        "summary" : "Exonère un créateur de la retenue à la source (ou la rétablit)",
+        "operationId" : "setWithholdingExemption",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithholdingExemptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminCreatorView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/contract-templates/{templateId}" : {
       "put" : {
         "tags" : [ "contract templates" ],
@@ -6784,7 +6822,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT" ]
+            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT", "WITHHOLDING_CERTIFICATE" ]
           }
         }, {
           "name" : "page",
@@ -8369,7 +8407,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT" ]
+            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT", "WITHHOLDING_CERTIFICATE" ]
           }
         }, {
           "name" : "year",
@@ -11257,6 +11295,65 @@
           }
         }
       },
+      "WithholdingExemptionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "exempt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "exempt" ]
+      },
+      "AdminCreatorView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "primaryRole" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "country" : {
+            "type" : "string"
+          },
+          "budgetTier" : {
+            "type" : "string",
+            "enum" : [ "BUDGET_FRIENDLY", "STANDARD", "PREMIUM" ]
+          },
+          "rateMin" : {
+            "type" : "number"
+          },
+          "rateMax" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "verificationStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED" ]
+          },
+          "withholdingExempt" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ContractTemplateRequest" : {
         "type" : "object",
         "properties" : {
@@ -13487,53 +13584,6 @@
         },
         "required" : [ "decision" ]
       },
-      "AdminCreatorView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "userId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "displayName" : {
-            "type" : "string"
-          },
-          "username" : {
-            "type" : "string"
-          },
-          "primaryRole" : {
-            "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
-          },
-          "country" : {
-            "type" : "string"
-          },
-          "budgetTier" : {
-            "type" : "string",
-            "enum" : [ "BUDGET_FRIENDLY", "STANDARD", "PREMIUM" ]
-          },
-          "rateMin" : {
-            "type" : "number"
-          },
-          "rateMax" : {
-            "type" : "number"
-          },
-          "currency" : {
-            "type" : "string"
-          },
-          "verificationStatus" : {
-            "type" : "string",
-            "enum" : [ "PENDING", "VERIFIED", "REJECTED" ]
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
-      },
       "CuratedTeamRequest" : {
         "type" : "object",
         "properties" : {
@@ -14244,7 +14294,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT" ]
+            "enum" : [ "COMMISSION_INVOICE", "PAYOUT_STATEMENT", "WITHHOLDING_CERTIFICATE" ]
           },
           "issuedAt" : {
             "type" : "string",
@@ -14269,6 +14319,12 @@
             "type" : "number"
           },
           "netPaid" : {
+            "type" : "number"
+          },
+          "withholdingPercent" : {
+            "type" : "number"
+          },
+          "withholdingAmount" : {
             "type" : "number"
           },
           "description" : {
@@ -14576,6 +14632,9 @@
           "platformFee" : {
             "type" : "number"
           },
+          "withholdingAmount" : {
+            "type" : "number"
+          },
           "netAmount" : {
             "type" : "number"
           },
@@ -14608,6 +14667,9 @@
             "type" : "number"
           },
           "refunded" : {
+            "type" : "number"
+          },
+          "withheld" : {
             "type" : "number"
           }
         }
@@ -14668,6 +14730,9 @@
             "type" : "number"
           },
           "platformFee" : {
+            "type" : "number"
+          },
+          "withholdingAmount" : {
             "type" : "number"
           },
           "net" : {

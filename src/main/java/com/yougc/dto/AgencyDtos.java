@@ -56,8 +56,9 @@ public final class AgencyDtos {
     public record AgencyInvitationView(UUID id, UUID agencyId, String agencyName, MarketplaceCreatorView owner, Instant invitedAt) {
     }
 
-    /** Ce qu'un membre a reçu d'une part libérée : brut, commission de la plateforme et net versé. */
-    public record AgencyPayoutView(UUID id, UUID bookingId, BigDecimal gross, BigDecimal platformFee, BigDecimal net,
+    /** Ce qu'un membre a reçu d'une part libérée : brut, commission de la plateforme, retenue à la source et net versé. */
+    public record AgencyPayoutView(UUID id, UUID bookingId, BigDecimal gross, BigDecimal platformFee,
+                                   BigDecimal withholdingAmount, BigDecimal net,
                                    String currency, Instant releasedAt, Instant createdAt) {
     }
 }

@@ -55,6 +55,7 @@ public final class Views {
     public record AdminCreatorView(UUID id, UUID userId, String displayName, String username,
                                    CreativeRole primaryRole, String country, BudgetTier budgetTier,
                                    BigDecimal rateMin, BigDecimal rateMax, String currency,
-                                   VerificationStatus verificationStatus, Instant createdAt) {
+                                   VerificationStatus verificationStatus, boolean withholdingExempt,
+                                   Instant createdAt) {
     }
 }

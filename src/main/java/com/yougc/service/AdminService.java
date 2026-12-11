@@ -50,10 +50,11 @@ public class AdminService {
     private final AuditService audit;
     private final JdbcClient jdbc;
     private final InvoiceService invoices;
+    private final WithholdingService withholding;
 
     public AdminService(PaymentRepository payments, PaymentSplitRepository splits, RateRangeRepository rateRanges,
                         CatalogMapper catalogMapper, PlatformSettingsService settings, AuditService audit, JdbcClient jdbc,
-                        InvoiceService invoices) {
+                        InvoiceService invoices, WithholdingService withholding) {
         this.payments = payments;
         this.splits = splits;
         this.rateRanges = rateRanges;
@@ -62,6 +63,7 @@ public class AdminService {
         this.audit = audit;
         this.jdbc = jdbc;
         this.invoices = invoices;
+        this.withholding = withholding;
     }
 
     @Transactional(readOnly = true)
@@ -84,7 +86,7 @@ public class AdminService {
                 countBy("SELECT status AS k, count(*) AS n FROM bookings WHERE deleted_at IS NULL GROUP BY status"),
                 countBy("SELECT status AS k, count(*) AS n FROM payments WHERE deleted_at IS NULL GROUP BY status"),
                 money("SELECT COALESCE(SUM(amount), 0) FROM payment_splits WHERE status = 'PENDING'"),
-                money("SELECT COALESCE(SUM(amount - platform_fee), 0) FROM payment_splits WHERE status = 'RELEASED'"),
+                money("SELECT COALESCE(SUM(amount - platform_fee - withholding_amount), 0) FROM payment_splits WHERE status = 'RELEASED'"),
                 money("SELECT COALESCE(SUM(platform_fee), 0) FROM payment_splits WHERE status = 'RELEASED'"),
                 money("SELECT COALESCE(SUM(amount), 0) FROM refunds WHERE status <> 'FAILED'"),
                 count("SELECT count(*) FROM disputes WHERE status IN ('OPEN', 'UNDER_REVIEW')"));
@@ -117,6 +119,7 @@ public class AdminService {
     public SettingView updateSetting(UUID adminId, String key, String value) {
         String before = settings.find(key).orElseThrow(() -> new ResourceNotFoundException("platform setting", key));
         invoices.validateSetting(key, value);
+        withholding.validateSetting(key, value);
         settings.update(key, value, adminId);
         audit.record(adminId, "SETTING_UPDATED", "PlatformSetting", null, Map.of("key", key, "value", before),
                 Map.of("key", key, "value", value));

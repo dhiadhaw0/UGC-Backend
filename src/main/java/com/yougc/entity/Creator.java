@@ -87,6 +87,10 @@ public class Creator extends BaseEntity {
     @Column(name = "verification_status", nullable = false)
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
 
+    /** Exonéré de la retenue à la source (décidé par l'admin, sur justificatif). */
+    @Column(name = "withholding_exempt", nullable = false)
+    private boolean withholdingExempt;
+
     @Column(name = "rating_avg", nullable = false, precision = 3, scale = 2)
     private BigDecimal ratingAvg = BigDecimal.ZERO;
 
@@ -225,6 +229,10 @@ public class Creator extends BaseEntity {
 
     public Set<Sector> getSectors() {
         return sectors;
+    }
+
+    public boolean isWithholdingExempt() {
+        return withholdingExempt;
     }
 
     public UUID getUserId() {

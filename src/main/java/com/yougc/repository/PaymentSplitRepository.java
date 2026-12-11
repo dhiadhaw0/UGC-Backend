@@ -20,9 +20,9 @@ public interface PaymentSplitRepository extends JpaRepository<PaymentSplit, UUID
 
     /**
      * Totaux d'un créateur par devise et par statut de part, limités aux paiements réellement encaissés (un paiement
-     * {@code PENDING} ou {@code FAILED} n'a rien mis en séquestre). Colonnes : devise, statut, somme des montants, somme des commissions.
+     * {@code PENDING} ou {@code FAILED} n'a rien mis en séquestre). Colonnes : devise, statut, somme des montants, des commissions et des retenues à la source.
      */
-    @Query("select p.currency, s.status, sum(s.amount), sum(s.platformFee) from PaymentSplit s "
+    @Query("select p.currency, s.status, sum(s.amount), sum(s.platformFee), sum(s.withholdingAmount) from PaymentSplit s "
             + "join Payment p on p.id = s.paymentId where s.creatorId = :creatorId and p.status in :paidStatuses and not exists (select 1 from BookingMemberPayoutShare f where f.bookingMemberId = s.bookingMemberId) "
             + "group by p.currency, s.status")
     List<Object[]> totalsOf(@Param("creatorId") UUID creatorId,
@@ -30,7 +30,7 @@ public interface PaymentSplitRepository extends JpaRepository<PaymentSplit, UUID
 
     /** Les parts d'un créateur (même périmètre que {@link #totalsOf}), avec le nom de la campagne le cas échéant. */
     @Query(value = "select new com.yougc.dto.EarningsDtos$EarningItem(s.id, p.bookingId, p.ugcCampaignId, c.name, s.status, "
-            + "s.amount, s.platformFee, p.currency, s.releasedAt, s.createdAt) from PaymentSplit s "
+            + "s.amount, s.platformFee, s.withholdingAmount, p.currency, s.releasedAt, s.createdAt) from PaymentSplit s "
             + "join Payment p on p.id = s.paymentId left join UgcCampaign c on c.id = p.ugcCampaignId "
             + "where s.creatorId = :creatorId and p.status in :paidStatuses and not exists (select 1 from BookingMemberPayoutShare f where f.bookingMemberId = s.bookingMemberId)",
             countQuery = "select count(s) from PaymentSplit s join Payment p on p.id = s.paymentId "

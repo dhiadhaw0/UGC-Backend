@@ -89,6 +89,10 @@ public final class Commands {
     public record AvailabilityUpdate(@NotNull @Size(max = 100) List<@Valid @NotNull AvailabilityEntry> entries) {
     }
 
+    /** PUT /admin/creators/{id}/withholding-exemption : exonère (true) ou rétablit la retenue à la source (false). */
+    public record WithholdingExemptionRequest(@NotNull Boolean exempt) {
+    }
+
     /** POST /admin/creators/{id}/verify : décision VERIFIED ou REJECTED. */
     public record VerifyCreatorRequest(
             @NotNull VerificationStatus decision,

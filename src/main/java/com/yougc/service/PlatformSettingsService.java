@@ -98,6 +98,9 @@ public class PlatformSettingsService {
         public static final String INVOICE_ISSUER_NAME = "invoice_issuer_name";
         public static final String INVOICE_ISSUER_TAX_ID = "invoice_issuer_tax_id";
         public static final String INVOICE_ISSUER_ADDRESS = "invoice_issuer_address";
+        public static final String WITHHOLDING_ENABLED = "withholding_enabled";
+        public static final String WITHHOLDING_PERCENT = "withholding_percent";
+        public static final String WITHHOLDING_BASE = "withholding_base";
 
         private Keys() {
         }

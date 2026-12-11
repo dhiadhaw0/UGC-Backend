@@ -37,12 +37,13 @@ final class InvoicePdf {
 
     static byte[] render(InvoiceView v) {
         boolean invoice = v.kind() == InvoiceKind.COMMISSION_INVOICE;
+        boolean certificate = v.kind() == InvoiceKind.WITHHOLDING_CERTIFICATE;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4, 54, 54, 54, 54);
         try {
             PdfWriter.getInstance(doc, out);
             doc.open();
-            doc.add(new Paragraph(invoice ? "FACTURE" : "RELEVE DE PAIEMENT", TITLE));
+            doc.add(new Paragraph(invoice ? "FACTURE" : certificate ? "CERTIFICAT DE RETENUE A LA SOURCE" : "RELEVE DE PAIEMENT", TITLE));
             doc.add(new Paragraph("N° " + v.number() + " - " + DATE.format(v.issuedAt()), BODY));
             doc.add(new Paragraph(" "));
             doc.add(party("Emetteur", v.issuerName(), v.issuerTaxId(), null));
@@ -51,12 +52,14 @@ final class InvoicePdf {
             doc.add(new Paragraph(" "));
             doc.add(new Paragraph(v.description(), BODY));
             doc.add(new Paragraph(" "));
-            PdfPTable table = invoice ? invoiceTable(v) : statementTable(v);
+            PdfPTable table = invoice ? invoiceTable(v) : certificate ? certificateTable(v) : statementTable(v);
             table.setWidthPercentage(100);
             doc.add(table);
             doc.add(new Paragraph(" "));
             doc.add(new Paragraph(invoice
                     ? "Commission retenue sur la part du createur a la liberation des fonds (montant TTC, TVA incluse)."
+                    : certificate
+                    ? "Retenue a la source operee sur le versement ci-dessus. Le reversement a l'administration fiscale est effectue par l'emetteur."
                     : "Document non fiscal : il recapitule le paiement recu et ne remplace pas la facture du createur a la marque.",
                     SMALL));
         } catch (DocumentException e) {
@@ -88,9 +91,24 @@ final class InvoicePdf {
     }
 
     private static PdfPTable statementTable(InvoiceView v) {
+        if (v.withholdingAmount().signum() > 0) {
+            PdfPTable t = new PdfPTable(new float[]{3, 3, 3, 3});
+            header(t, "Montant de la prestation", "Commission (TTC)", "Retenue a la source", "Montant verse");
+            row(t, money(v.gross(), v.currency()), money(v.commissionTtc(), v.currency()),
+                    money(v.withholdingAmount(), v.currency()), money(v.netPaid(), v.currency()));
+            return t;
+        }
         PdfPTable t = new PdfPTable(new float[]{3, 3, 3});
         header(t, "Montant de la prestation", "Commission (TTC)", "Montant verse");
         row(t, money(v.gross(), v.currency()), money(v.commissionTtc(), v.currency()), money(v.netPaid(), v.currency()));
+        return t;
+    }
+
+    private static PdfPTable certificateTable(InvoiceView v) {
+        PdfPTable t = new PdfPTable(new float[]{3, 2, 3, 3});
+        header(t, "Montant de la prestation", "Taux", "Retenue a la source", "Montant verse");
+        row(t, money(v.gross(), v.currency()), trim(v.withholdingPercent()) + " %",
+                money(v.withholdingAmount(), v.currency()), money(v.netPaid(), v.currency()));
         return t;
     }
 

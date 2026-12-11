@@ -37,6 +37,13 @@ public class PaymentSplit extends VersionedEntity {
     @Column(name = "platform_fee", nullable = false, precision = 12, scale = 3)
     private BigDecimal platformFee = BigDecimal.ZERO;
 
+    /** Retenue à la source prélevée sur le versement (0 si désactivée ou créateur exonéré), figée à la libération. */
+    @Column(name = "withholding_amount", nullable = false, precision = 12, scale = 3)
+    private BigDecimal withholdingAmount = BigDecimal.ZERO;
+
+    @Column(name = "withholding_percent", nullable = false, precision = 5, scale = 2)
+    private BigDecimal withholdingPercent = BigDecimal.ZERO;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private SplitStatus status = SplitStatus.PENDING;
@@ -64,13 +71,16 @@ public class PaymentSplit extends VersionedEntity {
         return s;
     }
 
-    /** Montant net versé au créateur. */
+    /** Montant net versé au créateur (après commission et retenue à la source). */
     public BigDecimal netAmount() {
-        return amount.subtract(platformFee);
+        return amount.subtract(platformFee).subtract(withholdingAmount);
     }
 
-    public void markReleased(BigDecimal fee, String transferId, Instant at) {
+    public void markReleased(BigDecimal fee, BigDecimal withholding, BigDecimal withholdingPercent, String transferId,
+                             Instant at) {
         this.platformFee = fee;
+        this.withholdingAmount = withholding;
+        this.withholdingPercent = withholdingPercent;
         this.stripeTransferId = transferId;
         this.releasedAt = at;
         this.status = SplitStatus.RELEASED;
@@ -103,6 +113,14 @@ public class PaymentSplit extends VersionedEntity {
 
     public BigDecimal getAmount() {
         return amount;
+    }
+
+    public BigDecimal getWithholdingAmount() {
+        return withholdingAmount;
+    }
+
+    public BigDecimal getWithholdingPercent() {
+        return withholdingPercent;
     }
 
     public BigDecimal getPlatformFee() {

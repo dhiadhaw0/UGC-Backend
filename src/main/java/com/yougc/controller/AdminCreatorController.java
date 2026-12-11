@@ -1,6 +1,7 @@
 package com.yougc.controller;
 
 import com.yougc.dto.Commands.VerifyCreatorRequest;
+import com.yougc.dto.Commands.WithholdingExemptionRequest;
 import com.yougc.dto.PageResponse;
 import com.yougc.dto.Views.AdminCreatorView;
 import com.yougc.enums.VerificationStatus;
@@ -15,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -45,5 +47,12 @@ public class AdminCreatorController {
     @Operation(summary = "Valide (VERIFIED) ou rejette (REJECTED) un créateur")
     public AdminCreatorView verify(@PathVariable UUID id, @Valid @RequestBody VerifyCreatorRequest request) {
         return verification.decide(id, request.decision(), CurrentUser.id(), request.reason());
+    }
+
+    @PutMapping("/{id}/withholding-exemption")
+    @Operation(summary = "Exonère un créateur de la retenue à la source (ou la rétablit)")
+    public AdminCreatorView setWithholdingExemption(@PathVariable UUID id,
+                                                    @Valid @RequestBody WithholdingExemptionRequest request) {
+        return verification.setWithholdingExemption(id, request.exempt(), CurrentUser.id());
     }
 }

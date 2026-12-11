@@ -50,25 +50,27 @@ public class EarningsService {
     }
 
     private List<EarningsTotal> totalsOf(UUID creatorId) {
-        Map<String, BigDecimal[]> byCurrency = new LinkedHashMap<>(); // {inEscrow, released, fees, refunded}
+        Map<String, BigDecimal[]> byCurrency = new LinkedHashMap<>(); // {inEscrow, released, fees, refunded, withheld}
         for (Object[] row : splits.totalsOf(creatorId, PAID)) {
             String currency = (String) row[0];
             SplitStatus status = (SplitStatus) row[1];
             BigDecimal amount = (BigDecimal) row[2];
             BigDecimal fee = (BigDecimal) row[3];
+            BigDecimal withheld = (BigDecimal) row[4];
             BigDecimal[] t = byCurrency.computeIfAbsent(currency,
-                    c -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
+                    c -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
             switch (status) {
                 case PENDING -> t[0] = t[0].add(amount);
                 case RELEASED -> {
-                    t[1] = t[1].add(amount.subtract(fee));
+                    t[1] = t[1].add(amount.subtract(fee).subtract(withheld));
                     t[2] = t[2].add(fee);
+                    t[4] = t[4].add(withheld);
                 }
                 case REFUNDED -> t[3] = t[3].add(amount);
             }
         }
         return byCurrency.entrySet().stream()
-                .map(e -> new EarningsTotal(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2], e.getValue()[3]))
+                .map(e -> new EarningsTotal(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2], e.getValue()[3], e.getValue()[4]))
                 .toList();
     }
 }
