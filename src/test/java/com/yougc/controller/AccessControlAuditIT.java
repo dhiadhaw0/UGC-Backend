@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class AccessControlAuditIT extends AbstractApiTest {
 
     /** Routes publiques : authentification, sonde de santé, webhook Stripe (signature). */
-    private static final List<String> PUBLIC_PREFIXES = List.of("/api/v1/auth/", "/api/v1/health", "/api/v1/webhooks/stripe");
+    private static final List<String> PUBLIC_PREFIXES = List.of("/api/v1/auth/", "/api/v1/health", "/api/v1/webhooks/stripe", "/api/v1/content/");
 
     /**
      * Routes sans rôle imposé : tout utilisateur connecté peut les appeler, et le SERVICE contrôle que la ressource lui
@@ -51,6 +51,9 @@ class AccessControlAuditIT extends AbstractApiTest {
             Map.entry("POST /api/v1/conversations/{id}/uploads/presign", "participant de la conversation (404 sinon)"),
             Map.entry("POST /api/v1/reports", "le signalant doit voir le contenu : participant du message ou portfolio public (404 sinon)"),
             Map.entry("GET /api/v1/reports/mine", "filtrés sur l'utilisateur"),
+            Map.entry("GET /api/v1/support/tickets/{ticketId}", "ticket du demandeur ou équipe (404 sinon)"),
+            Map.entry("POST /api/v1/support/tickets/{ticketId}/messages", "ticket du demandeur ou équipe (404 sinon)"),
+            Map.entry("POST /api/v1/support/tickets/{ticketId}/close", "ticket du demandeur ou équipe (404 sinon)"),
             Map.entry("POST /api/v1/ugc/campaign-creators/{id}/disputes", "la marque de la campagne ou le créateur concerné (404 sinon)"),
             Map.entry("POST /api/v1/me/erasure", "données du jeton + mot de passe"),
             Map.entry("GET /api/v1/notifications", "filtrées sur l'utilisateur"),

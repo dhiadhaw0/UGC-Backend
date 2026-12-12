@@ -15,10 +15,12 @@ import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.repository.DeviceTokenRepository;
 import com.yougc.repository.NotificationPreferenceRepository;
 import com.yougc.repository.NotificationRepository;
+import com.yougc.util.EmailLayout;
 import com.yougc.util.NotificationTemplates;
 import com.yougc.util.PageRequests;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -55,10 +57,11 @@ public class NotificationService {
     private final EmailSender email;
     private final PushSender push;
     private final Clock clock;
+    private final String appBaseUrl;
 
     public NotificationService(NotificationRepository notifications, NotificationPreferenceRepository preferences,
                                DeviceTokenRepository devices, UserService users, EmailSender email, PushSender push,
-                               Clock clock) {
+                               Clock clock, @Value("${yougc.app.base-url:http://localhost:3000}") String appBaseUrl) {
         this.notifications = notifications;
         this.preferences = preferences;
         this.devices = devices;
@@ -66,6 +69,7 @@ public class NotificationService {
         this.email = email;
         this.push = push;
         this.clock = clock;
+        this.appBaseUrl = appBaseUrl;
     }
 
     // ------------------------------------------------------------------ envoi
@@ -86,7 +90,8 @@ public class NotificationService {
             List<String> tokens = sendPush ? devices.findByUserId(userId).stream().map(DeviceToken::getToken).toList() : List.of();
             afterCommit(() -> {
                 if (sendEmail) {
-                    safely("e-mail", () -> email.send(address, text.title(), text.body()));
+                    safely("e-mail", () -> email.send(address, text.title(), text.body(),
+                            EmailLayout.html(locale, text.title(), text.body(), EmailLayout.Cta.OPEN_APP, appBaseUrl + "/notifications")));
                 }
                 tokens.forEach(t -> safely("push", () -> push.send(t, text.title(), text.body(), payload)));
             });

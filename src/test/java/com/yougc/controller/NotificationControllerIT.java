@@ -61,6 +61,22 @@ class NotificationControllerIT extends AbstractDeliveryTest {
         getJson("/api/v1/notifications", null).andExpect(status().isUnauthorized());
     }
 
+@Test
+    void emailsCarryAnHtmlVersionWithTheTextVersionUnchanged() throws Exception {
+        Scenario s = scenario();
+        var mail = mails.sentTo(emailOf(s.videographer)).stream().filter(m -> m.subject().equals("Nouvelle offre")).findFirst().orElseThrow();
+        assertThat(mail.body()).doesNotContain("<"); // le texte brut reste du texte
+        assertThat(mail.html()).contains("<!DOCTYPE html>").contains("dir=\"ltr\"").contains("Nouvelle offre").contains("/notifications\"");
+    }
+
+    @Test
+    void authenticationEmailsGetAButtonAndKeepTheirTokenInThePlainText() throws Exception {
+        Account brand = registerBrand("Html Mail");
+        var first = mails.sentTo(emailOf(brand)).get(0);
+        assertThat(first.html()).contains("href=\"").contains("verify-email?token=");
+        assertThat(mails.lastToken(emailOf(brand))).isPresent(); // le jeton se lit toujours dans le texte brut
+    }
+
     @Test
     void invitationsReachCreatorsInTheirLanguageAndByEmail() throws Exception {
         Scenario s = scenario(); // le booking est créé : les deux créateurs sont invités

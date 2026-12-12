@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
 /** Remplace le SMTP dans les tests : conserve les e-mails « envoyés » pour en extraire les jetons. */
 public class RecordingEmailSender implements EmailSender {
 
-    public record Mail(String to, String subject, String body) {
+    /** {@code html} : version HTML, ou null pour un message en texte seul. */
+    public record Mail(String to, String subject, String body, String html) {
     }
 
     private static final Pattern TOKEN = Pattern.compile("token=([A-Za-z0-9_-]+)");
@@ -20,7 +21,12 @@ public class RecordingEmailSender implements EmailSender {
 
     @Override
     public void send(String to, String subject, String body) {
-        sent.add(new Mail(to, subject, body));
+        sent.add(new Mail(to, subject, body, null));
+    }
+
+    @Override
+    public void send(String to, String subject, String text, String html) {
+        sent.add(new Mail(to, subject, text, html));
     }
 
     public List<Mail> sentTo(String email) {

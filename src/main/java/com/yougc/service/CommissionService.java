@@ -32,8 +32,23 @@ public class CommissionService {
         return settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT);
     }
 
-    /** Commission (%) qui s'applique aujourd'hui aux paiements de cette marque. */
+    /**
+     * Commission (%) qui s'applique aujourd'hui aux paiements de cette marque : la base (formule d'abonnement active, sinon
+     * standard), ramenée au plus bas des remises accordées (codes promo, parrainage — F-4) en cours. Jamais cumulées, jamais
+     * au-dessus de la base.
+     */
     public BigDecimal percentFor(UUID brandId) {
+        BigDecimal base = basePercentFor(brandId);
+        BigDecimal reward = jdbc.sql("""
+                        SELECT min(commission_percent) FROM commission_grants
+                         WHERE brand_id = :brand AND starts_at <= :now AND ends_at > :now""")
+                .param("brand", brandId).param("now", java.sql.Timestamp.from(clock.instant()))
+                .query(BigDecimal.class).optional().orElse(null);
+        return reward == null ? base : base.min(reward);
+    }
+
+    /** Taux sans remise : formule d'abonnement active, sinon standard. */
+    public BigDecimal basePercentFor(UUID brandId) {
         return jdbc.sql("""
                         SELECT commission_percent FROM brand_subscriptions
                          WHERE brand_id = :brand AND status = 'ACTIVE' AND period_start <= :now AND period_end > :now

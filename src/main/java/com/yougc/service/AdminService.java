@@ -52,10 +52,12 @@ public class AdminService {
     private final InvoiceService invoices;
     private final WithholdingService withholding;
     private final WalletService wallet;
+    private final RewardsService rewards;
 
     public AdminService(PaymentRepository payments, PaymentSplitRepository splits, RateRangeRepository rateRanges,
                         CatalogMapper catalogMapper, PlatformSettingsService settings, AuditService audit, JdbcClient jdbc,
-                        InvoiceService invoices, WithholdingService withholding, WalletService wallet) {
+                        InvoiceService invoices, WithholdingService withholding, WalletService wallet,
+                        RewardsService rewards) {
         this.payments = payments;
         this.splits = splits;
         this.rateRanges = rateRanges;
@@ -66,6 +68,7 @@ public class AdminService {
         this.invoices = invoices;
         this.withholding = withholding;
         this.wallet = wallet;
+        this.rewards = rewards;
     }
 
     @Transactional(readOnly = true)
@@ -123,6 +126,7 @@ public class AdminService {
         invoices.validateSetting(key, value);
         withholding.validateSetting(key, value);
         wallet.validateSetting(key, value);
+        rewards.validateSetting(key, value);
         settings.update(key, value, adminId);
         audit.record(adminId, "SETTING_UPDATED", "PlatformSetting", null, Map.of("key", key, "value", before),
                 Map.of("key", key, "value", value));

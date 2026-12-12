@@ -103,6 +103,8 @@ public class PlatformSettingsService {
         public static final String WITHHOLDING_BASE = "withholding_base";
         public static final String WALLET_MIN_WITHDRAWAL = "wallet_min_withdrawal";
         public static final String GRATUITY_COMMISSION_PERCENT = "gratuity_commission_percent";
+        public static final String REFERRAL_REWARD_DAYS = "referral_reward_days";
+        public static final String REFERRAL_REWARD_PERCENT = "referral_reward_percent";
 
         private Keys() {
         }

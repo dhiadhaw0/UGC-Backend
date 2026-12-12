@@ -195,6 +195,12 @@ public final class NotificationTemplates {
         TEXTS.put(NotificationType.SUBSCRIPTION_EXPIRED, new Text(
                 "Abonnement terminé", "Votre formule « {detail} » est terminée : la commission standard s'applique de nouveau.",
                 "Subscription ended", "Your plan \"{detail}\" has ended: the standard commission applies again."));
+        TEXTS.put(NotificationType.SUPPORT_REPLY, new Text(
+                "Réponse du support", "L'équipe a répondu à votre demande « {detail} ».",
+                "Support reply", "The team replied to your request \"{detail}\"."));
+        TEXTS.put(NotificationType.REFERRAL_REWARDED, new Text(
+                "Parrainage récompensé", "Une commission réduite s'applique à vos prochains paiements. Voyez « Offres et parrainage ».",
+                "Referral rewarded", "A reduced commission applies to your next payments. See \"Offers and referrals\"."));
         TEXTS.put(NotificationType.GIG_ORDER_RECEIVED, new Text(
                 "Nouvelle commande", "Une marque a commandé votre service. Le paiement suit, puis la production peut démarrer. {detail}",
                 "New order", "A brand ordered your service. Payment follows, then production can start. {detail}"));
@@ -334,6 +340,10 @@ public final class NotificationTemplates {
                 "باقتك «{detail}» ستنتهي قريبًا. جدّدها للحفاظ على عمولتها."});
         AR.put(NotificationType.SUBSCRIPTION_EXPIRED, new String[]{"انتهى الاشتراك",
                 "انتهت باقتك «{detail}»: تعود العمولة العادية للتطبيق."});
+        AR.put(NotificationType.SUPPORT_REPLY, new String[]{"ردّ من الدعم",
+                "ردّ الفريق على طلبك «{detail}»."});
+        AR.put(NotificationType.REFERRAL_REWARDED, new String[]{"تمت مكافأة الإحالة",
+                "تُطبَّق عمولة مخفّضة على دفعاتك القادمة. راجع «العروض والإحالة»."});
         AR.put(NotificationType.GIG_ORDER_RECEIVED, new String[]{"طلب جديد",
                 "طلبت علامة تجارية خدمتك. يلي ذلك الدفع ثم يبدأ الإنتاج. {detail}"});
         AR.put(NotificationType.QUOTE_REQUESTED, new String[]{"طلب عرض سعر",

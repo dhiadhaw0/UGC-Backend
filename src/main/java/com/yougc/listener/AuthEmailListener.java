@@ -5,6 +5,7 @@ import com.yougc.service.EmailSender;
 import com.yougc.event.EmailVerificationRequestedEvent;
 import com.yougc.event.PasswordResetRequestedEvent;
 import com.yougc.util.AuthEmailTemplates;
+import com.yougc.util.EmailLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,19 +35,22 @@ public class AuthEmailListener {
     public void onEmailVerification(EmailVerificationRequestedEvent event) {
         String link = appBaseUrl + "/verify-email?token=" + event.rawToken();
         AuthEmailTemplates.Rendered mail = AuthEmailTemplates.emailVerification(event.locale(), event.firstName(), link);
-        deliver(event.email(), mail.subject(), mail.body());
+        deliver(event.email(), mail, event.locale(), EmailLayout.Cta.VERIFY_EMAIL, link);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onPasswordReset(PasswordResetRequestedEvent event) {
         String link = appBaseUrl + "/reset-password?token=" + event.rawToken();
         AuthEmailTemplates.Rendered mail = AuthEmailTemplates.passwordReset(event.locale(), event.firstName(), link);
-        deliver(event.email(), mail.subject(), mail.body());
+        deliver(event.email(), mail, event.locale(), EmailLayout.Cta.RESET_PASSWORD, link);
     }
 
-    private void deliver(String to, String subject, String body) {
+    /** Texte brut inchangé, plus une version HTML dont le lien devient un bouton. */
+    private void deliver(String to, AuthEmailTemplates.Rendered mail, String locale, EmailLayout.Cta cta, String link) {
+        String subject = mail.subject();
         try {
-            sender.send(to, subject, body);
+            String html = EmailLayout.html(locale, subject, mail.body().replace(link, ""), cta, link);
+            sender.send(to, subject, mail.body(), html);
         } catch (RuntimeException e) {
             log.error("Could not send e-mail '{}' (user can request another one): {}", subject, e.getMessage());
         }

@@ -1556,6 +1556,44 @@
         }
       }
     },
+    "/api/v1/admin/promo-codes/{promoId}" : {
+      "put" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Modifie ou désactive un code (jamais le code lui-même) ; les remises déjà accordées gardent leur taux",
+        "operationId" : "updatePromoCode",
+        "parameters" : [ {
+          "name" : "promoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromoCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromoCodeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/creators/{id}/withholding-exemption" : {
       "put" : {
         "tags" : [ "admin" ],
@@ -1637,6 +1675,63 @@
         "operationId" : "deleteContractTemplate",
         "parameters" : [ {
           "name" : "templateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/content/pages/{pageId}" : {
+      "put" : {
+        "tags" : [ "content" ],
+        "summary" : "Modifie une page (famille, identifiant et langue ne changent pas)",
+        "operationId" : "updateContentPage",
+        "parameters" : [ {
+          "name" : "pageId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContentPageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentPageView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "content" ],
+        "summary" : "Supprime une page",
+        "operationId" : "deleteContentPage",
+        "parameters" : [ {
+          "name" : "pageId",
           "in" : "path",
           "required" : true,
           "schema" : {
@@ -2325,6 +2420,186 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/UgcDeliverableView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/tickets" : {
+      "get" : {
+        "tags" : [ "support" ],
+        "summary" : "Mes tickets, du plus récemment actif au plus ancien",
+        "operationId" : "mySupportTickets",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "ANSWERED", "CLOSED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseSupportTicketSummary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "support" ],
+        "summary" : "Ouvre un ticket (une médiation exige une réservation dont on est participant ; 5 tickets ouverts au plus)",
+        "operationId" : "openSupportTicket",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportTicketRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/tickets/{ticketId}/reopen" : {
+      "post" : {
+        "tags" : [ "support" ],
+        "summary" : "Rouvre mon ticket fermé",
+        "operationId" : "reopenSupportTicket",
+        "parameters" : [ {
+          "name" : "ticketId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/tickets/{ticketId}/messages" : {
+      "post" : {
+        "tags" : [ "support" ],
+        "summary" : "Écrit dans le ticket (un message de l'équipe notifie le demandeur ; 409 SUPPORT_TICKET_CLOSED si fermé)",
+        "operationId" : "replyToSupportTicket",
+        "parameters" : [ {
+          "name" : "ticketId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportReplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/tickets/{ticketId}/close" : {
+      "post" : {
+        "tags" : [ "support" ],
+        "summary" : "Ferme le ticket (le demandeur ou l'équipe)",
+        "operationId" : "closeSupportTicket",
+        "parameters" : [ {
+          "name" : "ticketId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetail"
                 }
               }
             }
@@ -4264,6 +4539,35 @@
         }
       }
     },
+    "/api/v1/brands/me/referral/apply" : {
+      "post" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Déclare mon parrain avec son code, avant mon premier paiement ; une seule fois, jamais avec mon propre code",
+        "operationId" : "applyReferralCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReferralApplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyRewardsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brands/me/recently-viewed/{creatorId}" : {
       "post" : {
         "tags" : [ "brand collections" ],
@@ -4281,6 +4585,35 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/promo-codes/redeem" : {
+      "post" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Active un code promo (remise de commission pour une durée) ; un code ne sert qu'une fois par marque",
+        "operationId" : "redeemPromoCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromoRedeemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyRewardsView"
+                }
+              }
+            }
           }
         }
       }
@@ -6582,6 +6915,55 @@
         }
       }
     },
+    "/api/v1/admin/promo-codes" : {
+      "get" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Tous les codes promo, avec leur nombre d'utilisations",
+        "operationId" : "adminPromoCodes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PromoCodeView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Crée un code promo (409 PROMO_CODE_TAKEN si le code existe)",
+        "operationId" : "createPromoCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromoCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromoCodeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/files/{id}/rescan" : {
       "post" : {
         "tags" : [ "admin" ],
@@ -6756,6 +7138,64 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ContractTemplateView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/content/pages" : {
+      "get" : {
+        "tags" : [ "content" ],
+        "summary" : "Toutes les pages de contenu, publiées ou non (filtrables par famille)",
+        "operationId" : "adminContentPages",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "LEGAL", "FAQ", "ARTICLE", "ROLE_PAGE" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ContentPageView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "content" ],
+        "summary" : "Crée une page (409 CONTENT_ALREADY_EXISTS pour une même famille, un même identifiant et une même langue)",
+        "operationId" : "createContentPage",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContentPageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentPageView"
                 }
               }
             }
@@ -7161,6 +7601,34 @@
         }
       }
     },
+    "/api/v1/support/tickets/{ticketId}" : {
+      "get" : {
+        "tags" : [ "support" ],
+        "summary" : "Un ticket et son fil de messages (le mien, ou n'importe lequel pour l'équipe)",
+        "operationId" : "supportTicket",
+        "parameters" : [ {
+          "name" : "ticketId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/subscriptions/{subscriptionId}" : {
       "get" : {
         "tags" : [ "Subscriptions" ],
@@ -7380,6 +7848,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ProductionTypeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding" : {
+      "get" : {
+        "tags" : [ "onboarding" ],
+        "summary" : "Checklist d'accueil du compte courant (étapes faites ou à faire, calculées par le serveur)",
+        "operationId" : "onboardingChecklist",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnboardingChecklist"
                 }
               }
             }
@@ -8373,6 +8860,93 @@
         }
       }
     },
+    "/api/v1/content/pages" : {
+      "get" : {
+        "tags" : [ "content" ],
+        "summary" : "Pages publiées d'une famille (public) : langue demandée ou, à défaut, français",
+        "operationId" : "contentPages",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "LEGAL", "FAQ", "ARTICLE", "ROLE_PAGE" ]
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ContentPageSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/pages/{kind}/{slug}" : {
+      "get" : {
+        "tags" : [ "content" ],
+        "summary" : "Une page publiée (public) : langue demandée ou, à défaut, français ; 404 sinon",
+        "operationId" : "contentPage",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "LEGAL", "FAQ", "ARTICLE", "ROLE_PAGE" ]
+          }
+        }, {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContentPageView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaign-sizes" : {
       "get" : {
         "tags" : [ "catalog" ],
@@ -8644,6 +9218,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseJobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/rewards" : {
+      "get" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Mes avantages : taux de commission appliqué aujourd'hui, remises accordées, mon code de parrainage",
+        "operationId" : "myRewards",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyRewardsView"
                 }
               }
             }
@@ -9167,6 +9760,73 @@
         }
       }
     },
+    "/api/v1/admin/support/tickets" : {
+      "get" : {
+        "tags" : [ "support" ],
+        "summary" : "File de l'équipe : les tickets en attente de réponse d'abord (filtrables par état et sujet)",
+        "operationId" : "adminSupportTickets",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "ANSWERED", "CLOSED" ]
+          }
+        }, {
+          "name" : "category",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "GENERAL", "PAYMENT", "ACCOUNT", "TECHNICAL", "MEDIATION" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseSupportTicketSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/reports" : {
       "get" : {
         "tags" : [ "admin" ],
@@ -9219,6 +9879,28 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseAdminReportView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/referrals" : {
+      "get" : {
+        "tags" : [ "rewards" ],
+        "summary" : "Les 100 derniers parrainages (parrain, filleul, récompensé ou non)",
+        "operationId" : "adminReferrals",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReferralRow"
+                  }
                 }
               }
             }
@@ -12447,6 +13129,91 @@
           }
         }
       },
+      "PromoCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 3,
+            "pattern" : "[A-Za-z0-9_-]+"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "commissionPercent" : {
+            "type" : "number",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "durationDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "validFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "validUntil" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxRedemptions" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "code", "commissionPercent", "durationDays", "name" ]
+      },
+      "PromoCodeView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "commissionPercent" : {
+            "type" : "number"
+          },
+          "durationDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "validFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "validUntil" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxRedemptions" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "redemptions" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "WithholdingExemptionRequest" : {
         "type" : "object",
         "properties" : {
@@ -12557,6 +13324,102 @@
           },
           "active" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "ContentPageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "LEGAL", "FAQ", "ARTICLE", "ROLE_PAGE" ]
+          },
+          "slug" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "language" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(fr|en|ar)$"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "summary" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 40000,
+            "minLength" : 0
+          },
+          "category" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : 0
+          },
+          "published" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "body", "kind", "language", "slug", "title" ]
+      },
+      "ContentPageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "LEGAL", "FAQ", "ARTICLE", "ROLE_PAGE" ]
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -13065,6 +13928,129 @@
           }
         },
         "required" : [ "storageKey", "type" ]
+      },
+      "SupportTicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "GENERAL", "PAYMENT", "ACCOUNT", "TECHNICAL", "MEDIATION" ]
+          },
+          "subject" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "body", "category", "subject" ]
+      },
+      "SupportMessageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "staff" : {
+            "type" : "boolean"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "SupportTicketDetail" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/SupportTicketSummary"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessageView"
+            }
+          },
+          "canReply" : {
+            "type" : "boolean"
+          },
+          "canClose" : {
+            "type" : "boolean"
+          },
+          "canReopen" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SupportTicketSummary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "GENERAL", "PAYMENT", "ACCOUNT", "TECHNICAL", "MEDIATION" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "ANSWERED", "CLOSED" ]
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastStaffReplyAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "requesterEmail" : {
+            "type" : "string"
+          },
+          "requesterType" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR", "ADMIN" ]
+          }
+        }
+      },
+      "SupportReplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body" ]
       },
       "ReviewReplyRequest" : {
         "type" : "object",
@@ -13957,6 +14943,104 @@
             "enum" : [ "PENDING", "ESCROWED", "PARTIALLY_RELEASED", "RELEASED", "REFUNDED", "FAILED" ]
           }
         }
+      },
+      "ReferralApplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 12,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "MyRewardsView" : {
+        "type" : "object",
+        "properties" : {
+          "appliedPercent" : {
+            "type" : "number"
+          },
+          "standardPercent" : {
+            "type" : "number"
+          },
+          "grants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardGrantView"
+            }
+          },
+          "referral" : {
+            "$ref" : "#/components/schemas/ReferralSummary"
+          }
+        }
+      },
+      "ReferralSummary" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "referred" : {
+            "type" : "boolean"
+          },
+          "rewardEnabled" : {
+            "type" : "boolean"
+          },
+          "rewardPercent" : {
+            "type" : "number"
+          },
+          "rewardDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "referredCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rewardedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RewardGrantView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "PROMO", "REFERRAL" ]
+          },
+          "commissionPercent" : {
+            "type" : "number"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PromoRedeemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code" ]
       },
       "CreateBookingRequest" : {
         "type" : "object",
@@ -15564,6 +16648,33 @@
           }
         }
       },
+      "PageResponseSupportTicketSummary" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportTicketSummary"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "SubscriptionView" : {
         "type" : "object",
         "properties" : {
@@ -15714,6 +16825,40 @@
             "items" : {
               "$ref" : "#/components/schemas/DefaultRoleView"
             }
+          }
+        }
+      },
+      "OnboardingChecklist" : {
+        "type" : "object",
+        "properties" : {
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OnboardingStepView"
+            }
+          },
+          "doneCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "complete" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "OnboardingStepView" : {
+        "type" : "object",
+        "properties" : {
+          "step" : {
+            "type" : "string",
+            "enum" : [ "PROFILE", "PORTFOLIO", "RATES", "PAYOUT", "VERIFIED", "FIRST_PROJECT", "FIRST_PAYMENT" ]
+          },
+          "done" : {
+            "type" : "boolean"
           }
         }
       },
@@ -16509,6 +17654,42 @@
           }
         }
       },
+      "ContentPageSummary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "LEGAL", "FAQ", "ARTICLE", "ROLE_PAGE" ]
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "CampaignSizeView" : {
         "type" : "object",
         "properties" : {
@@ -16989,6 +18170,33 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "ReferralRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "referrerCompany" : {
+            "type" : "string"
+          },
+          "referredCompany" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "REWARDED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rewardedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
