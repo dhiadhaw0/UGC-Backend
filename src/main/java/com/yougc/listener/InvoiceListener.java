@@ -1,6 +1,7 @@
 package com.yougc.listener;
 
 import com.yougc.event.PaymentEvents.EscrowReleasedEvent;
+import com.yougc.event.PaymentEvents.GratuityPaidEvent;
 import com.yougc.event.UgcEvents.CampaignEscrowReleasedEvent;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.service.InvoiceService;
@@ -36,6 +37,11 @@ public class InvoiceListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCampaignRelease(CampaignEscrowReleasedEvent event) {
+        issue(event.paymentId(), event.creatorId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onGratuityPaid(GratuityPaidEvent event) {
         issue(event.paymentId(), event.creatorId());
     }
 

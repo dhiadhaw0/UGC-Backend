@@ -88,13 +88,14 @@ public class EscrowService {
     private final Clock clock;
     private final BookingMemberPayoutShareRepository frozenShares;
     private final SplitPayoutRepository splitPayouts;
+    private final WalletService wallets;
 
     public EscrowService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                          PayoutAccountService payouts, PaymentGateways gateways, WithholdingService withholding, LedgerService ledger,
                          PaymentStateMachine machine, BookingService bookings, UgcCampaignRepository campaigns, DisputeRepository disputes,
                          PlatformSettingsService settings,
                          IdempotencyService idempotency, AuditService audit, ApplicationEventPublisher events, Clock clock,
-                         BookingMemberPayoutShareRepository frozenShares, SplitPayoutRepository splitPayouts) {
+                         BookingMemberPayoutShareRepository frozenShares, SplitPayoutRepository splitPayouts, WalletService wallets) {
         this.payments = payments;
         this.splits = splits;
         this.refunds = refunds;
@@ -113,6 +114,7 @@ public class EscrowService {
         this.clock = clock;
         this.frozenShares = frozenShares;
         this.splitPayouts = splitPayouts;
+        this.wallets = wallets;
     }
 
     // ------------------------------------------------------------------ libération
@@ -181,30 +183,47 @@ public class EscrowService {
     }
 
     /**
+     * Libère aussitôt un pourboire ou un bonus (pas de séquestre à attendre : la prestation est déjà livrée). Le paiement est
+     * verrouillé par l'appelant ; la part va au compte Stripe du créateur, ou à son portefeuille s'il l'a choisi ou si son
+     * compte n'est pas prêt.
+     */
+    @Transactional
+    public ReleaseResult releaseGratuity(Payment payment, PaymentSplit split) {
+        return transferSplit(payment, split, "gratuity_" + payment.getGratuityId(), split.getCreatorId());
+    }
+
+    /**
      * Cœur de la libération : transfert Stripe vers le compte connecté (montant − commission), écritures
      * ESCROW → CREATOR et ESCROW → PLATFORM, statuts. Les contrôles d'état sont faits par l'appelant, paiement verrouillé.
      */
     private ReleaseResult transferSplit(Payment payment, PaymentSplit split, String description, UUID creatorId) {
-        List<BookingMemberPayoutShare> frozen = split.getBookingMemberId() == null
-                ? List.of() : frozenShares.findByBookingMemberId(split.getBookingMemberId());
+        List<BookingMemberPayoutShare> frozen = split.frozenMemberId() == null
+                ? List.of() : frozenShares.findByBookingMemberId(split.frozenMemberId());
         if (!frozen.isEmpty()) {
             return transferSharedSplit(payment, split, description, creatorId, frozen);
         }
-        CreatorPayoutAccount account = payouts.accountOf(creatorId).filter(CreatorPayoutAccount::isPayoutsEnabled)
-                .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
-                        "The creator has not finished the payout onboarding; funds stay in escrow"));
+        CreatorPayoutAccount account = payouts.accountOf(creatorId).filter(CreatorPayoutAccount::isPayoutsEnabled).orElse(null);
+        boolean toWallet = paidIntoWallet(payment, creatorId, account != null);
+        if (account == null && !toWallet) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
+                    "The creator has not finished the payout onboarding; funds stay in escrow");
+        }
 
-        BigDecimal fee = platformFeeOn(split.getAmount(), payment.getCurrency());
+        BigDecimal fee = platformFeeOn(payment, split.getAmount());
         WithholdingService.Result tax = withholding.forCreator(creatorId, split.getAmount(), fee, payment.getCurrency());
         BigDecimal net = split.getAmount().subtract(fee).subtract(tax.amount()); // ce que le créateur reçoit réellement
         String transferId = null;
         if (net.signum() > 0) {
-            TransferData transfer = transferGateway(payment, account).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(), account.getStripeAccountId(),
-                    description,
-                    Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
-                            "creator_id", creatorId.toString()),
-                    "release-" + split.getId());
-            transferId = transfer.id();
+            if (toWallet) {
+                wallets.credit(creatorId, split.getId(), net, payment.getCurrency(), description);
+            } else {
+                TransferData transfer = transferGateway(payment, account).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(), account.getStripeAccountId(),
+                        description,
+                        Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
+                                "creator_id", creatorId.toString()),
+                        "release-" + split.getId());
+                transferId = transfer.id();
+            }
             ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.CREATOR, net, "Release to creator " + creatorId);
         }
         if (fee.signum() > 0) {
@@ -230,11 +249,17 @@ public class EscrowService {
         List<Allocation> allocations = ShareAllocator.allocate(split.getAmount(), ownerId,
                 frozen.stream().map(f -> new Share(f.getCreatorId(), f.getShareBps())).toList(),
                 Currencies.decimals(payment.getCurrency()));
-        Map<UUID, CreatorPayoutAccount> accounts = new java.util.HashMap<>();
+        Map<UUID, CreatorPayoutAccount> accounts = new java.util.HashMap<>(); // absent = payé dans le portefeuille
         for (Allocation a : allocations) {
-            accounts.put(a.creatorId(), payouts.accountOf(a.creatorId()).filter(CreatorPayoutAccount::isPayoutsEnabled)
-                    .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
-                            "A member of the agency has not finished the payout onboarding; funds stay in escrow")));
+            CreatorPayoutAccount account = payouts.accountOf(a.creatorId()).filter(CreatorPayoutAccount::isPayoutsEnabled).orElse(null);
+            if (paidIntoWallet(payment, a.creatorId(), account != null)) {
+                continue;
+            }
+            if (account == null) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYOUT_ACCOUNT_NOT_READY",
+                        "A member of the agency has not finished the payout onboarding; funds stay in escrow");
+            }
+            accounts.put(a.creatorId(), account);
         }
         BigDecimal totalFee = BigDecimal.ZERO;
         BigDecimal totalTax = BigDecimal.ZERO;
@@ -242,11 +267,14 @@ public class EscrowService {
         BigDecimal totalNet = BigDecimal.ZERO;
         String firstTransferId = null;
         for (Allocation a : allocations) {
-            BigDecimal fee = platformFeeOn(a.gross(), payment.getCurrency());
+            BigDecimal fee = platformFeeOn(payment, a.gross());
             WithholdingService.Result tax = withholding.forCreator(a.creatorId(), a.gross(), fee, payment.getCurrency());
             BigDecimal net = a.gross().subtract(fee).subtract(tax.amount());
             String transferId = null;
-            if (net.signum() > 0) {
+            if (net.signum() > 0 && !accounts.containsKey(a.creatorId())) {
+                wallets.credit(a.creatorId(), split.getId(), net, payment.getCurrency(), description);
+                ledger.move(payment, LedgerAccount.ESCROW, LedgerAccount.CREATOR, net, "Release to creator " + a.creatorId());
+            } else if (net.signum() > 0) {
                 transferId = transferGateway(payment, accounts.get(a.creatorId())).createTransfer(Cents.of(net, payment.getCurrency()), payment.getCurrency(),
                         accounts.get(a.creatorId()).getStripeAccountId(), description,
                         Map.of("payment_id", payment.getId().toString(), "split_id", split.getId().toString(),
@@ -272,9 +300,25 @@ public class EscrowService {
         return new ReleaseResult(true, split.getId(), totalNet, totalFee, firstTransferId, allReleased);
     }
 
-    private BigDecimal platformFeeOn(BigDecimal amount, String currency) {
-        return amount.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
-                .divide(BigDecimal.valueOf(100), Currencies.decimals(currency), RoundingMode.HALF_UP);
+    /** Commission de la plateforme : celle des réservations, ou celle (réglable, 0 par défaut) des pourboires et bonus. */
+    private BigDecimal platformFeeOn(Payment payment, BigDecimal amount) {
+        // Taux gelé à la création du paiement ; les paiements antérieurs (NULL) relisent le réglage courant.
+        BigDecimal percent = payment.getFeePercent();
+        if (percent == null) {
+            percent = settings.getDecimal(payment.getGratuityId() != null
+                    ? PlatformSettingsService.Keys.GRATUITY_COMMISSION_PERCENT : PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT);
+        }
+        return amount.multiply(percent)
+                .divide(BigDecimal.valueOf(100), Currencies.decimals(payment.getCurrency()), RoundingMode.HALF_UP);
+    }
+
+    /**
+     * La part nette va-t-elle au portefeuille plutôt qu'à un transfert ? Oui si le créateur l'a choisi ; et pour un
+     * pourboire ou un bonus (libéré dans le webhook de paiement, qui ne doit jamais échouer) si son compte Stripe n'est
+     * pas prêt : l'argent l'attend alors dans son portefeuille.
+     */
+    private boolean paidIntoWallet(Payment payment, UUID creatorId, boolean hasReadyAccount) {
+        return wallets.isWalletMode(creatorId) || (payment.getGratuityId() != null && !hasReadyAccount);
     }
 
     /** Fin commune d'une libération : état du paiement, équilibre du grand livre. Renvoie « tout est libéré ». */

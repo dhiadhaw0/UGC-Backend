@@ -23,7 +23,6 @@ import com.yougc.repository.PaymentRepository;
 import com.yougc.repository.PaymentSplitRepository;
 import com.yougc.service.PaymentGateway.PaymentSession;
 import com.yougc.util.Cents;
-import com.yougc.util.Currencies;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,7 +31,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -61,12 +59,15 @@ public class CampaignPaymentService {
     private final CampaignCreatorStateMachine creatorMachine;
     private final CampaignDisputeService campaignDisputes;
     private final ApplicationEventPublisher events;
+    private final CommissionService commission;
 
     public CampaignPaymentService(PaymentRepository payments, PaymentSplitRepository splits, CampaignCreatorRepository campaignCreators,
                                   UgcCampaignService campaigns, PaymentGateways gateways,
                                   LedgerService ledger, EscrowService escrow, IdempotencyService idempotency,
                                   PlatformSettingsService settings, BrandProfileService brands, CampaignCreatorStateMachine creatorMachine,
-                                  CampaignDisputeService campaignDisputes, ApplicationEventPublisher events) {
+                                  CampaignDisputeService campaignDisputes, ApplicationEventPublisher events,
+                                  CommissionService commission) {
+        this.commission = commission;
         this.payments = payments;
         this.splits = splits;
         this.campaignCreators = campaignCreators;
@@ -116,9 +117,11 @@ public class CampaignPaymentService {
         }
         campaigns.withdrawOffers(campaignId); // l'équipe est figée : plus personne ne peut accepter
         BigDecimal amount = accepted.stream().map(CampaignCreator::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal fee = amount.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
-                .divide(BigDecimal.valueOf(100), Currencies.decimals(campaign.getCurrency()), RoundingMode.HALF_UP);
-        Payment payment = payments.saveAndFlush(Payment.forCampaign(campaignId, brands.brandIdOf(actor.userId()), amount, fee, campaign.getCurrency()));
+        UUID brandId = brands.brandIdOf(actor.userId());
+        BigDecimal percent = commission.percentFor(brandId);
+        BigDecimal fee = commission.feeOf(amount, campaign.getCurrency(), percent);
+        Payment payment = payments.saveAndFlush(Payment.forCampaign(campaignId, brandId, amount, fee, campaign.getCurrency())
+                .withFeePercent(percent));
         PaymentGateway gateway = gateways.active();
         PaymentSession pi = gateway.createPayment(Cents.of(amount, payment.getCurrency()), payment.getCurrency(), "campaign_" + campaignId,
                 Map.of("campaign_id", campaignId.toString(), "payment_id", payment.getId().toString()), "pay-" + payment.getId());

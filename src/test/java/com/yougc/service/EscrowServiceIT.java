@@ -126,11 +126,14 @@ class EscrowServiceIT extends AbstractPaymentTest {
     }
 
     @Test
-    void theCommissionComesFromPlatformSettingsNotFromTheCode() throws Exception {
-        Scenario s = scenario();
-        payAndEscrow(s);
+    void theCommissionComesFromPlatformSettingsAndIsFrozenWhenThePaymentIsCreated() throws Exception {
         settings.update(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT, "10", null);
         try {
+            Scenario s = scenario();
+            payAndEscrow(s);
+            // changer le réglage après le paiement ne touche pas ce paiement : le taux a été figé à sa création (E4)
+            settings.update(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT, "20", null);
+
             EscrowService.ReleaseResult result = escrow.release(bookingUuid(s), s.videographerId);
 
             assertThat(result.platformFee()).isEqualByComparingTo("50.00");

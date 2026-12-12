@@ -42,7 +42,6 @@ import com.yougc.repository.SuggestedTeamMemberRepository;
 import com.yougc.repository.SuggestedTeamRepository;
 import com.yougc.service.MatchingService.EligibleCreator;
 import com.yougc.service.TeamBuilderService.Pick;
-import com.yougc.util.Currencies;
 import com.yougc.util.PageRequests;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,7 +55,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -105,6 +103,7 @@ public class BookingService {
     private final PayoutAccountService payouts;
     private final Clock clock;
     private final AgencyShareService agencyShares;
+    private final CommissionService commission;
 
     public BookingService(BookingRepository bookings, BookingMemberRepository members,
                           BookingStatusHistoryRepository history, BriefRepository briefs, BrandProfileService brands,
@@ -115,7 +114,7 @@ public class BookingService {
                           BookingMemberStateMachine memberMachine, BriefStateMachine briefMachine,
                           PlatformSettingsService settings, IdempotencyService idempotency,
                           ApplicationEventPublisher events, TransactionTemplate tx, PayoutAccountService payouts,
-                          Clock clock, AgencyShareService agencyShares) {
+                          Clock clock, AgencyShareService agencyShares, CommissionService commission) {
         this.bookings = bookings;
         this.members = members;
         this.history = history;
@@ -138,6 +137,7 @@ public class BookingService {
         this.payouts = payouts;
         this.clock = clock;
         this.agencyShares = agencyShares;
+        this.commission = commission;
     }
 
     private record Seed(UUID creatorId, CreativeRole role, BigDecimal rate) {
@@ -186,7 +186,7 @@ public class BookingService {
 
         BigDecimal total = seeds.stream().map(Seed::rate).reduce(BigDecimal.ZERO, BigDecimal::add);
         Booking booking = bookings.saveAndFlush(new Booking(brief.getId(), brief.getBrandId(), teamId, campaignProposalId,
-                brief.getBookingMode(), total, feeOf(total, brief.getCurrency()), brief.getTimelineStart(), brief.getLocation()));
+                brief.getBookingMode(), total, feeOf(total, brief.getCurrency(), brief.getBrandId()), brief.getTimelineStart(), brief.getLocation()));
         bookingMachine.recordCreation(booking, actorUserId, "Booking created");
         Instant expiry = clock.instant().plus(settings.getHours(PlatformSettingsService.Keys.INVITE_EXPIRY_HOURS));
         for (BookingMember member : members.saveAll(seeds.stream()
@@ -229,10 +229,21 @@ public class BookingService {
         return picks.stream().map(p -> new Seed(p.creatorId(), p.role(), p.rate())).toList();
     }
 
-    /** Commission de la plateforme sur un total (règle partagée avec les réservations directes). */
-    BigDecimal feeOf(BigDecimal total, String currency) {
-        return total.multiply(settings.getDecimal(PlatformSettingsService.Keys.PLATFORM_FEE_PERCENT))
-                .divide(BigDecimal.valueOf(100), Currencies.decimals(currency), RoundingMode.HALF_UP);
+    /** Commission de la plateforme sur un total, au taux de la marque (formule d'abonnement ou standard). */
+    BigDecimal feeOf(BigDecimal total, String currency, UUID brandId) {
+        return commission.feeOf(total, currency, commission.percentFor(brandId));
+    }
+
+    /**
+     * Aligne la commission affichée de la réservation sur celle du paiement qui vient d'être créé (la marque a pu
+     * changer de formule entre la réservation et le paiement).
+     */
+    @Transactional
+    public void syncPlatformFee(UUID bookingId, BigDecimal fee) {
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("booking", bookingId));
+        if (b.getPlatformFee().compareTo(fee) != 0) {
+            b.updateCost(b.getTotalCost(), fee);
+        }
     }
 
     // ------------------------------------------------------------------ lecture
@@ -389,7 +400,7 @@ public class BookingService {
                     clock.instant().plus(settings.getHours(PlatformSettingsService.Keys.INVITE_EXPIRY_HOURS))));
             agencyShares.freezeFor(replacement);
             BigDecimal newTotal = withoutLost.add(candidate.rate());
-            booking.updateCost(newTotal, feeOf(newTotal, booking.getCurrency()));
+            booking.updateCost(newTotal, feeOf(newTotal, booking.getCurrency(), booking.getBrandId()));
             return Optional.of(replacement);
         }
         return Optional.empty();

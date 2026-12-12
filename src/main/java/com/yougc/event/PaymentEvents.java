@@ -17,6 +17,10 @@ public final class PaymentEvents {
     public record EscrowReleasedEvent(UUID bookingId, UUID paymentId, UUID creatorId, boolean allReleased) {
     }
 
+    /** Un pourboire ou un bonus a été payé et versé aussitôt au créateur (pas de séquestre). */
+    public record GratuityPaidEvent(UUID gratuityId, UUID paymentId, UUID creatorId) {
+    }
+
     public record PaymentRefundedEvent(UUID bookingId, UUID paymentId, BigDecimal amount, boolean full) {
     }
 }

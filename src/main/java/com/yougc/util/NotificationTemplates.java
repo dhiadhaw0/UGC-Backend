@@ -162,6 +162,39 @@ public final class NotificationTemplates {
         TEXTS.put(NotificationType.MEETING_REMINDER, new Text(
                 "Rendez-vous dans une heure", "« {detail} » commence dans moins d'une heure : le lien de visio vous attend dans l'application.",
                 "Meeting in an hour", "\"{detail}\" starts in less than an hour: the video link is waiting in the app."));
+        TEXTS.put(NotificationType.WITHDRAWAL_PAID, new Text(
+                "Retrait effectué", "Votre retrait de {detail} a été viré sur votre compte bancaire. Comptez le délai de votre banque.",
+                "Withdrawal sent", "Your withdrawal of {detail} was transferred to your bank account. Allow for your bank's processing time."));
+        TEXTS.put(NotificationType.WITHDRAWAL_REJECTED, new Text(
+                "Retrait refusé", "Votre demande de retrait n'a pas pu être traitée : {detail}. Le montant est revenu sur votre solde.",
+                "Withdrawal declined", "Your withdrawal request could not be processed: {detail}. The amount is back in your balance."));
+        TEXTS.put(NotificationType.GRATUITY_RECEIVED, new Text(
+                "Vous avez reçu un pourboire", "Une marque vous remercie : {detail}. Le montant vous a été versé.",
+                "You received a tip", "A brand thanks you: {detail}. The amount has been paid to you."));
+        TEXTS.put(NotificationType.RETAINER_PROPOSED, new Text(
+                "Engagement mensuel proposé", "Une marque vous propose un engagement mensuel : « {detail} ». Acceptez ou refusez dans l'application.",
+                "Monthly retainer proposed", "A brand proposes a monthly retainer: \"{detail}\". Accept or decline in the app."));
+        TEXTS.put(NotificationType.RETAINER_ACCEPTED, new Text(
+                "Engagement accepté", "Le créateur a accepté l'engagement « {detail} » : une réservation à payer est créée chaque mois.",
+                "Retainer accepted", "The creator accepted the retainer \"{detail}\": a booking to pay is created every month."));
+        TEXTS.put(NotificationType.RETAINER_DECLINED, new Text(
+                "Engagement refusé", "Le créateur a refusé l'engagement « {detail} ».",
+                "Retainer declined", "The creator declined the retainer \"{detail}\"."));
+        TEXTS.put(NotificationType.RETAINER_ENDED, new Text(
+                "Engagement terminé", "L'engagement « {detail} » est terminé : plus aucune réservation ne sera créée.",
+                "Retainer ended", "The retainer \"{detail}\" has ended: no more bookings will be created."));
+        TEXTS.put(NotificationType.RETAINER_CYCLE_DUE, new Text(
+                "Mensualité à payer", "La réservation du mois pour « {detail} » est créée : payez-la pour que le créateur démarre.",
+                "Monthly booking to pay", "This month's booking for \"{detail}\" is created: pay it so the creator can start."));
+        TEXTS.put(NotificationType.SUBSCRIPTION_ACTIVATED, new Text(
+                "Abonnement activé", "Votre formule « {detail} » est active : sa commission s'applique à vos prochains paiements.",
+                "Subscription active", "Your plan \"{detail}\" is active: its commission applies to your next payments."));
+        TEXTS.put(NotificationType.SUBSCRIPTION_EXPIRING, new Text(
+                "Abonnement bientôt terminé", "Votre formule « {detail} » se termine bientôt. Renouvelez-la pour garder sa commission.",
+                "Subscription ending soon", "Your plan \"{detail}\" ends soon. Renew it to keep its commission."));
+        TEXTS.put(NotificationType.SUBSCRIPTION_EXPIRED, new Text(
+                "Abonnement terminé", "Votre formule « {detail} » est terminée : la commission standard s'applique de nouveau.",
+                "Subscription ended", "Your plan \"{detail}\" has ended: the standard commission applies again."));
         TEXTS.put(NotificationType.GIG_ORDER_RECEIVED, new Text(
                 "Nouvelle commande", "Une marque a commandé votre service. Le paiement suit, puis la production peut démarrer. {detail}",
                 "New order", "A brand ordered your service. Payment follows, then production can start. {detail}"));
@@ -279,6 +312,28 @@ public final class NotificationTemplates {
                 "تم إلغاء الاجتماع «{detail}»."});
         AR.put(NotificationType.MEETING_REMINDER, new String[]{"اجتماع بعد ساعة",
                 "يبدأ «{detail}» خلال أقل من ساعة: رابط الفيديو بانتظارك في التطبيق."});
+        AR.put(NotificationType.WITHDRAWAL_PAID, new String[]{"تم تنفيذ السحب",
+                "تم تحويل مبلغ سحبك {detail} إلى حسابك البنكي. احسب مدة معالجة مصرفك."});
+        AR.put(NotificationType.WITHDRAWAL_REJECTED, new String[]{"تم رفض السحب",
+                "تعذّرت معالجة طلب السحب: {detail}. عاد المبلغ إلى رصيدك."});
+        AR.put(NotificationType.GRATUITY_RECEIVED, new String[]{"وصلتك بقشيش",
+                "تشكرك علامة تجارية: {detail}. تم دفع المبلغ إليك."});
+        AR.put(NotificationType.RETAINER_PROPOSED, new String[]{"اقتراح التزام شهري",
+                "تقترح عليك علامة تجارية التزامًا شهريًا: «{detail}». اقبل أو ارفض من التطبيق."});
+        AR.put(NotificationType.RETAINER_ACCEPTED, new String[]{"تم قبول الالتزام",
+                "قبل المبدع الالتزام «{detail}»: يُنشأ كل شهر حجز يجب دفعه."});
+        AR.put(NotificationType.RETAINER_DECLINED, new String[]{"تم رفض الالتزام",
+                "رفض المبدع الالتزام «{detail}»."});
+        AR.put(NotificationType.RETAINER_ENDED, new String[]{"انتهى الالتزام",
+                "انتهى الالتزام «{detail}»: لن تُنشأ حجوزات أخرى."});
+        AR.put(NotificationType.RETAINER_CYCLE_DUE, new String[]{"قسط شهري للدفع",
+                "تم إنشاء حجز هذا الشهر لـ «{detail}»: ادفعه ليبدأ المبدع."});
+        AR.put(NotificationType.SUBSCRIPTION_ACTIVATED, new String[]{"تم تفعيل الاشتراك",
+                "باقتك «{detail}» مفعّلة: تُطبَّق عمولتها على مدفوعاتك القادمة."});
+        AR.put(NotificationType.SUBSCRIPTION_EXPIRING, new String[]{"اشتراكك على وشك الانتهاء",
+                "باقتك «{detail}» ستنتهي قريبًا. جدّدها للحفاظ على عمولتها."});
+        AR.put(NotificationType.SUBSCRIPTION_EXPIRED, new String[]{"انتهى الاشتراك",
+                "انتهت باقتك «{detail}»: تعود العمولة العادية للتطبيق."});
         AR.put(NotificationType.GIG_ORDER_RECEIVED, new String[]{"طلب جديد",
                 "طلبت علامة تجارية خدمتك. يلي ذلك الدفع ثم يبدأ الإنتاج. {detail}"});
         AR.put(NotificationType.QUOTE_REQUESTED, new String[]{"طلب عرض سعر",

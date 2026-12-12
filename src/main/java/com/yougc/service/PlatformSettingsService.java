@@ -101,6 +101,8 @@ public class PlatformSettingsService {
         public static final String WITHHOLDING_ENABLED = "withholding_enabled";
         public static final String WITHHOLDING_PERCENT = "withholding_percent";
         public static final String WITHHOLDING_BASE = "withholding_base";
+        public static final String WALLET_MIN_WITHDRAWAL = "wallet_min_withdrawal";
+        public static final String GRATUITY_COMMISSION_PERCENT = "gratuity_commission_percent";
 
         private Keys() {
         }

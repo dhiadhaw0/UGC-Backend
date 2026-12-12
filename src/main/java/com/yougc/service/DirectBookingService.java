@@ -64,7 +64,7 @@ public class DirectBookingService {
             throw new BusinessRuleException("CREATOR_NOT_PAYABLE",
                     "This creator has not finished the payout onboarding and cannot be booked yet");
         }
-        Booking booking = bookings.saveAndFlush(Booking.direct(brandId, price, bookingService.feeOf(price, Currencies.PLATFORM), title,
+        Booking booking = bookings.saveAndFlush(Booking.direct(brandId, price, bookingService.feeOf(price, Currencies.PLATFORM, brandId), title,
                 deliveryDays, source, sourceId));
         bookingMachine.recordCreation(booking, actorUserId, "Direct booking created (" + source + ")");
         BookingMember member = members.saveAndFlush(new BookingMember(booking.getId(), creatorId, role, price, null));

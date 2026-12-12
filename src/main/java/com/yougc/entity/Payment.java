@@ -29,6 +29,17 @@ public class Payment extends VersionedEntity {
     @Column(name = "ugc_campaign_id", updatable = false)
     private UUID ugcCampaignId;
 
+    /** Pourboire ou bonus payé ; null pour une réservation ou une campagne (exactement une des trois cibles). */
+    @Column(name = "gratuity_id", updatable = false)
+    private UUID gratuityId;
+
+    @Column(name = "subscription_id", updatable = false)
+    private UUID subscriptionId;
+
+    /** Taux de commission (%) gelé à la création du paiement ; {@code null} = paiement antérieur (réglage courant). */
+    @Column(name = "fee_percent", updatable = false, precision = 6, scale = 3)
+    private BigDecimal feePercent;
+
     @Column(name = "brand_id", nullable = false, updatable = false)
     private UUID brandId;
 
@@ -78,6 +89,26 @@ public class Payment extends VersionedEntity {
         return p;
     }
 
+    /** Pourboire ou bonus : paiement distinct, libéré aussitôt au créateur (pas de séquestre). */
+    public static Payment forGratuity(UUID gratuityId, UUID brandId, BigDecimal amount, BigDecimal platformFee, String currency) {
+        Payment p = new Payment(null, brandId, amount, platformFee, currency);
+        p.gratuityId = gratuityId;
+        return p;
+    }
+
+    /** Abonnement d'une marque : l'argent va à la plateforme, sans séquestre ni part de créateur. */
+    public static Payment forSubscription(UUID subscriptionId, UUID brandId, BigDecimal amount, String currency) {
+        Payment p = new Payment(null, brandId, amount, BigDecimal.ZERO, currency);
+        p.subscriptionId = subscriptionId;
+        return p;
+    }
+
+    /** Fige le taux de commission (%) appliqué à ce paiement, à sa création. */
+    public Payment withFeePercent(BigDecimal percent) {
+        this.feePercent = percent;
+        return this;
+    }
+
     public void attachPaymentIntent(PaymentProvider provider, String paymentIntentId) {
         this.provider = provider;
         this.stripePaymentIntentId = paymentIntentId;
@@ -98,6 +129,18 @@ public class Payment extends VersionedEntity {
 
     public UUID getUgcCampaignId() {
         return ugcCampaignId;
+    }
+
+    public UUID getGratuityId() {
+        return gratuityId;
+    }
+
+    public UUID getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public BigDecimal getFeePercent() {
+        return feePercent;
     }
 
     public UUID getBrandId() {

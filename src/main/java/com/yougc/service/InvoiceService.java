@@ -170,7 +170,19 @@ public class InvoiceService {
                         """).param("limit", limit).query(UUID.class).list();
     }
 
+    /** Réservation citée sur le document : celle du paiement, ou celle d'un pourboire / bonus. */
+    private UUID bookingOf(Payment payment) {
+        if (payment.getGratuityId() == null) {
+            return payment.getBookingId();
+        }
+        return jdbc.sql("SELECT booking_id FROM gratuities WHERE id = :id").param("id", payment.getGratuityId())
+                .query(UUID.class).single();
+    }
+
     private String describe(Payment payment) {
+        if (payment.getGratuityId() != null) {
+            return "Pourboire / bonus, reservation " + bookingOf(payment).toString().substring(0, 8);
+        }
         if (payment.getBookingId() != null) {
             return "Reservation " + payment.getBookingId().toString().substring(0, 8);
         }
@@ -212,7 +224,7 @@ public class InvoiceService {
                 .param("number", nextNumber(kind, year)).param("kind", kind.name())
                 .param("user", creator.getUserId()).param("creator", payee.creatorId())
                 .param("payment", payment.getId()).param("split", split.getId())
-                .param("booking", payment.getBookingId()).param("campaign", payment.getUgcCampaignId())
+                .param("booking", bookingOf(payment)).param("campaign", payment.getUgcCampaignId())
                 .param("currency", payment.getCurrency()).param("gross", payee.gross()).param("ttc", ttc).param("ht", ht)
                 .param("vatPercent", vatPercent).param("vat", vat).param("net", net)
                 .param("withholdingPercent", payee.withholdingPercent()).param("withholding", payee.withholding())

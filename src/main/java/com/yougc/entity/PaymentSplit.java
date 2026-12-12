@@ -31,6 +31,14 @@ public class PaymentSplit extends VersionedEntity {
     @Column(name = "campaign_creator_id", updatable = false)
     private UUID campaignCreatorId;
 
+    /** Pourboire ou bonus payé par cette part (exactement une des trois cibles). */
+    @Column(name = "gratuity_id", updatable = false)
+    private UUID gratuityId;
+
+    /** Pour un pourboire : le membre de la réservation, d'où se lisent les parts figées d'une agence. */
+    @Column(name = "share_member_id", updatable = false)
+    private UUID shareMemberId;
+
     @Column(name = "amount", nullable = false, precision = 12, scale = 3)
     private BigDecimal amount;
 
@@ -71,6 +79,18 @@ public class PaymentSplit extends VersionedEntity {
         return s;
     }
 
+    public static PaymentSplit forGratuity(UUID paymentId, UUID creatorId, UUID gratuityId, UUID shareMemberId, BigDecimal amount) {
+        PaymentSplit s = new PaymentSplit(paymentId, creatorId, null, amount);
+        s.gratuityId = gratuityId;
+        s.shareMemberId = shareMemberId;
+        return s;
+    }
+
+    /** Membre de réservation dont dépendent les parts figées d'une agence (le sien, ou celui du pourboire). */
+    public UUID frozenMemberId() {
+        return bookingMemberId != null ? bookingMemberId : shareMemberId;
+    }
+
     /** Montant net versé au créateur (après commission et retenue à la source). */
     public BigDecimal netAmount() {
         return amount.subtract(platformFee).subtract(withholdingAmount);
@@ -101,6 +121,10 @@ public class PaymentSplit extends VersionedEntity {
 
     public UUID getCreatorId() {
         return creatorId;
+    }
+
+    public UUID getGratuityId() {
+        return gratuityId;
     }
 
     public UUID getBookingMemberId() {

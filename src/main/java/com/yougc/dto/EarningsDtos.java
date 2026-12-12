@@ -35,10 +35,10 @@ public final class EarningsDtos {
                               BigDecimal netAmount, String currency, Instant releasedAt, Instant createdAt) {
 
         /** Constructeur de la requête JPQL : la source, la commission et le net se déduisent des colonnes. */
-        public EarningItem(UUID splitId, UUID bookingId, UUID campaignId, String campaignName, SplitStatus status,
+        public EarningItem(UUID splitId, UUID bookingId, UUID campaignId, UUID gratuityId, String campaignName, SplitStatus status,
                            BigDecimal amount, BigDecimal fee, BigDecimal withheld, String currency, Instant releasedAt,
                            Instant createdAt) {
-            this(splitId, bookingId != null ? EarningSource.BOOKING : EarningSource.CAMPAIGN, bookingId, campaignId,
+            this(splitId, gratuityId != null ? EarningSource.GRATUITY : bookingId != null ? EarningSource.BOOKING : EarningSource.CAMPAIGN, bookingId, campaignId,
                     campaignName, status, amount, status == SplitStatus.RELEASED ? fee : null,
                     status == SplitStatus.RELEASED ? withheld : null,
                     status == SplitStatus.RELEASED ? amount.subtract(fee).subtract(withheld) : null, currency, releasedAt, createdAt);

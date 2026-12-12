@@ -13,8 +13,20 @@
     "bearerAuth" : [ ]
   } ],
   "tags" : [ {
+    "name" : "Subscriptions",
+    "description" : "Formules d'abonnement des marques (commission réduite), payées mois par mois"
+  }, {
+    "name" : "Gratuities",
+    "description" : "Pourboires et bonus pour une réservation terminée"
+  }, {
     "name" : "Invoices",
     "description" : "Factures de commission, relevés de paiement et identité de facturation"
+  }, {
+    "name" : "Wallet",
+    "description" : "Portefeuille du créateur, retraits et file de retraits de l'admin"
+  }, {
+    "name" : "Retainers",
+    "description" : "Engagements mensuels entre une marque et un créateur"
   } ],
   "paths" : {
     "/api/v1/ugc/campaigns/{id}" : {
@@ -514,6 +526,64 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CreatorView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/wallet/payout-mode" : {
+      "put" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Choisit STRIPE (transfert automatique, exige un compte prêt) ou WALLET (portefeuille + retrait manuel)",
+        "operationId" : "setPayoutMode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayoutModeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WalletView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/wallet/bank-account" : {
+      "put" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Enregistre mon compte bancaire (RIB ou IBAN, chiffré ; seuls les 4 derniers caractères sont relus)",
+        "operationId" : "saveWalletBankAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WalletBankAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WalletView"
                 }
               }
             }
@@ -1372,6 +1442,44 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AgencyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/subscription-plans/{planId}" : {
+      "put" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Modifie ou désactive une formule ; les périodes déjà payées gardent leur prix et leur taux",
+        "operationId" : "updateSubscriptionPlan",
+        "parameters" : [ {
+          "name" : "planId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubscriptionPlanUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SubscriptionPlanView"
                 }
               }
             }
@@ -2255,6 +2363,185 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PublicReviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retainers" : {
+      "get" : {
+        "tags" : [ "Retainers" ],
+        "summary" : "Mes engagements mensuels (ceux de ma marque, ou ceux qui me concernent), du plus récent au plus ancien",
+        "operationId" : "myRetainers",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PROPOSED", "ACTIVE", "DECLINED", "ENDED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseRetainerView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Retainers" ],
+        "summary" : "Propose un engagement mensuel à un créateur vérifié",
+        "operationId" : "proposeRetainer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RetainerProposeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetainerView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retainers/{retainerId}/end" : {
+      "post" : {
+        "tags" : [ "Retainers" ],
+        "summary" : "Met fin à l'engagement (marque ou créateur) : plus aucune réservation ne sera créée, l'existant reste",
+        "operationId" : "endRetainer",
+        "parameters" : [ {
+          "name" : "retainerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RetainerEndRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetainerView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retainers/{retainerId}/decline" : {
+      "post" : {
+        "tags" : [ "Retainers" ],
+        "summary" : "Le créateur refuse la proposition",
+        "operationId" : "declineRetainer",
+        "parameters" : [ {
+          "name" : "retainerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetainerView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retainers/{retainerId}/accept" : {
+      "post" : {
+        "tags" : [ "Retainers" ],
+        "summary" : "Le créateur accepte : l'engagement devient actif et la réservation du premier mois est créée si elle est due",
+        "operationId" : "acceptRetainer",
+        "parameters" : [ {
+          "name" : "retainerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetainerView"
                 }
               }
             }
@@ -3279,6 +3566,120 @@
         }
       }
     },
+    "/api/v1/creators/me/wallet/withdrawals" : {
+      "get" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Mes demandes de retrait, de la plus récente à la plus ancienne",
+        "operationId" : "myWithdrawals",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseWithdrawalView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Demande un retrait (une seule demande ouverte à la fois ; le montant est retenu aussitôt) — Idempotency-Key obligatoire",
+        "operationId" : "requestWithdrawal",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawalCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WithdrawalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/wallet/withdrawals/{withdrawalId}/cancel" : {
+      "post" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Retire ma demande tant qu'elle n'est pas traitée : le montant revient sur mon solde",
+        "operationId" : "cancelWithdrawal",
+        "parameters" : [ {
+          "name" : "withdrawalId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WithdrawalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/creators/me/portfolio" : {
       "post" : {
         "tags" : [ "creator profile" ],
@@ -3802,6 +4203,60 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CampaignProposalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/subscription" : {
+      "get" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Ma formule en cours, la période déjà payée d'avance et le taux de commission réellement appliqué (comparé au taux standard)",
+        "operationId" : "mySubscription",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MySubscriptionView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Souscrit ou renouvelle une formule pour un mois et renvoie le client_secret — Idempotency-Key obligatoire",
+        "operationId" : "subscribeToPlan",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubscribeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SubscriptionPayView"
                 }
               }
             }
@@ -5387,6 +5842,80 @@
         }
       }
     },
+    "/api/v1/bookings/{bookingId}/gratuities" : {
+      "get" : {
+        "tags" : [ "Gratuities" ],
+        "summary" : "Les pourboires et bonus d'une réservation (la marque les voit tous, un créateur seulement les siens)",
+        "operationId" : "bookingGratuities",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GratuityView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Gratuities" ],
+        "summary" : "Crée un pourboire ou un bonus pour un créateur d'une réservation terminée et renvoie le client_secret — Idempotency-Key obligatoire",
+        "operationId" : "payGratuity",
+        "parameters" : [ {
+          "name" : "bookingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GratuityCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GratuityPayView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/{bookingId}/disputes" : {
       "get" : {
         "tags" : [ "review-dispute" ],
@@ -5845,6 +6374,82 @@
         }
       }
     },
+    "/api/v1/admin/withdrawals/{withdrawalId}/reject" : {
+      "post" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Refuse le retrait : le montant retourne au solde du créateur, qui reçoit le motif (audité)",
+        "operationId" : "rejectWithdrawal",
+        "parameters" : [ {
+          "name" : "withdrawalId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawalRejectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WithdrawalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/withdrawals/{withdrawalId}/paid" : {
+      "post" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Le virement a été fait : le marque payé avec sa référence bancaire (audité)",
+        "operationId" : "markWithdrawalPaid",
+        "parameters" : [ {
+          "name" : "withdrawalId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawalPaidRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WithdrawalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/ugc/campaign-creators/{id}/refund" : {
       "post" : {
         "tags" : [ "admin" ],
@@ -5883,6 +6488,55 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RefundView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/subscription-plans" : {
+      "get" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Toutes les formules, y compris désactivées",
+        "operationId" : "adminPlans",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SubscriptionPlanView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Crée une formule (code unique, prix mensuel, taux de commission appliqué aux paiements de la marque abonnée)",
+        "operationId" : "createSubscriptionPlan",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubscriptionPlanCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SubscriptionPlanView"
                 }
               }
             }
@@ -6507,6 +7161,84 @@
         }
       }
     },
+    "/api/v1/subscriptions/{subscriptionId}" : {
+      "get" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Une période d'abonnement : statut (ACTIVE quand le paiement est reçu) ; 404 pour une autre marque",
+        "operationId" : "subscriptionPeriod",
+        "parameters" : [ {
+          "name" : "subscriptionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SubscriptionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscription-plans" : {
+      "get" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Les formules proposées aux marques (actives seulement) : prix mensuel et taux de commission appliqué",
+        "operationId" : "offeredPlans",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SubscriptionPlanView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retainers/{retainerId}" : {
+      "get" : {
+        "tags" : [ "Retainers" ],
+        "summary" : "Un engagement et ses mensualités (404 pour un tiers)",
+        "operationId" : "retainer",
+        "parameters" : [ {
+          "name" : "retainerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetainerView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/mine" : {
       "get" : {
         "tags" : [ "moderation" ],
@@ -6918,6 +7650,34 @@
         }
       }
     },
+    "/api/v1/gratuities/{gratuityId}" : {
+      "get" : {
+        "tags" : [ "Gratuities" ],
+        "summary" : "Un pourboire ou un bonus : statut du paiement (PAID quand il est versé) ; 404 pour un tiers",
+        "operationId" : "gratuity",
+        "parameters" : [ {
+          "name" : "gratuityId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GratuityView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/creators" : {
       "get" : {
         "tags" : [ "creator profile" ],
@@ -7228,6 +7988,76 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AgencyPublicView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/wallet" : {
+      "get" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Mon portefeuille : mode de versement, soldes par devise, compte bancaire (4 derniers caractères), retrait ouvert",
+        "operationId" : "myWallet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WalletView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creators/me/wallet/entries" : {
+      "get" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Le registre de mon solde (crédits, retraits retenus et rendus), du plus récent au plus ancien",
+        "operationId" : "walletEntries",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseWalletEntryView"
                 }
               }
             }
@@ -8278,6 +9108,65 @@
         }
       }
     },
+    "/api/v1/admin/withdrawals" : {
+      "get" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "File des retraits (les demandes ouvertes d'abord) avec le compte bancaire en clair pour faire le virement",
+        "operationId" : "adminWithdrawals",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "PAID", "REJECTED", "CANCELLED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseWithdrawalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/reports" : {
       "get" : {
         "tags" : [ "admin" ],
@@ -8724,6 +9613,65 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseAdminBriefView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/brand-subscriptions" : {
+      "get" : {
+        "tags" : [ "Subscriptions" ],
+        "summary" : "Les abonnements des marques, du plus récent au plus ancien (filtre par statut)",
+        "operationId" : "brandSubscriptions",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE", "FAILED", "EXPIRED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseBrandSubscriptionRow"
                 }
               }
             }
@@ -10014,6 +10962,144 @@
           }
         }
       },
+      "PayoutModeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "STRIPE", "WALLET" ]
+          }
+        },
+        "required" : [ "mode" ]
+      },
+      "WalletBalance" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "available" : {
+            "type" : "number"
+          },
+          "pending" : {
+            "type" : "number"
+          }
+        }
+      },
+      "WalletBankAccountView" : {
+        "type" : "object",
+        "properties" : {
+          "holderName" : {
+            "type" : "string"
+          },
+          "bankName" : {
+            "type" : "string"
+          },
+          "accountLast4" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WalletView" : {
+        "type" : "object",
+        "properties" : {
+          "payoutMode" : {
+            "type" : "string",
+            "enum" : [ "STRIPE", "WALLET" ]
+          },
+          "stripeReady" : {
+            "type" : "boolean"
+          },
+          "minWithdrawal" : {
+            "type" : "number"
+          },
+          "balances" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WalletBalance"
+            }
+          },
+          "bankAccount" : {
+            "$ref" : "#/components/schemas/WalletBankAccountView"
+          },
+          "openWithdrawal" : {
+            "$ref" : "#/components/schemas/WithdrawalView"
+          }
+        }
+      },
+      "WithdrawalView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorName" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "PAID", "REJECTED", "CANCELLED" ]
+          },
+          "holderName" : {
+            "type" : "string"
+          },
+          "bankName" : {
+            "type" : "string"
+          },
+          "accountLast4" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "adminNote" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "WalletBankAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "holderName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "bankName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "accountNumber" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 8
+          }
+        },
+        "required" : [ "accountNumber", "holderName" ]
+      },
       "UgcProfileUpdate" : {
         "type" : "object",
         "properties" : {
@@ -11217,6 +12303,72 @@
         },
         "required" : [ "shares" ]
       },
+      "SubscriptionPlanUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "monthlyPrice" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "commissionPercent" : {
+            "type" : "number",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active", "commissionPercent", "monthlyPrice", "name" ]
+      },
+      "SubscriptionPlanView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "monthlyPrice" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "commissionPercent" : {
+            "type" : "number"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "SettingUpdate" : {
         "type" : "object",
         "properties" : {
@@ -11958,6 +13110,135 @@
           }
         }
       },
+      "RetainerProposeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 140,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "monthlyAmount" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "creatorId", "monthlyAmount", "startDate", "title" ]
+      },
+      "RetainerCycleView" : {
+        "type" : "object",
+        "properties" : {
+          "dueOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "RetainerView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandName" : {
+            "type" : "string"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorName" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "monthlyAmount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "deliveryDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PROPOSED", "ACTIVE", "DECLINED", "ENDED" ]
+          },
+          "nextCycleOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endedReason" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cycles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RetainerCycleView"
+            }
+          }
+        }
+      },
+      "RetainerEndRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
+      },
       "ReportRequest" : {
         "type" : "object",
         "properties" : {
@@ -12309,6 +13590,21 @@
           }
         }
       },
+      "WithdrawalCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "currency" : {
+            "type" : "string",
+            "maxLength" : 3,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount" ]
+      },
       "PortfolioItemCreate" : {
         "type" : "object",
         "properties" : {
@@ -12623,6 +13919,45 @@
           }
         }
       },
+      "SubscribeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "planId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "planId" ]
+      },
+      "SubscriptionPayView" : {
+        "type" : "object",
+        "properties" : {
+          "subscriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paymentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paymentIntentId" : {
+            "type" : "string"
+          },
+          "clientSecret" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ESCROWED", "PARTIALLY_RELEASED", "RELEASED", "REFUNDED", "FAILED" ]
+          }
+        }
+      },
       "CreateBookingRequest" : {
         "type" : "object",
         "properties" : {
@@ -12756,7 +14091,7 @@
           },
           "sourceType" : {
             "type" : "string",
-            "enum" : [ "BRIEF", "JOB", "GIG", "QUOTE" ]
+            "enum" : [ "BRIEF", "JOB", "GIG", "QUOTE", "RETAINER" ]
           }
         }
       },
@@ -13209,6 +14544,58 @@
         },
         "required" : [ "reason" ]
       },
+      "GratuityCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TIP", "BONUS" ]
+          },
+          "amount" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "creatorId", "kind" ]
+      },
+      "GratuityPayView" : {
+        "type" : "object",
+        "properties" : {
+          "gratuityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paymentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paymentIntentId" : {
+            "type" : "string"
+          },
+          "clientSecret" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ESCROWED", "PARTIALLY_RELEASED", "RELEASED", "REFUNDED", "FAILED" ]
+          }
+        }
+      },
       "DeliveryFileRequest" : {
         "type" : "object",
         "properties" : {
@@ -13427,6 +14814,33 @@
         },
         "required" : [ "creatorId" ]
       },
+      "WithdrawalRejectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "WithdrawalPaidRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reference" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reference" ]
+      },
       "RemoveCreatorRequest" : {
         "type" : "object",
         "properties" : {
@@ -13437,6 +14851,44 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "SubscriptionPlanCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "[a-z0-9][a-z0-9_-]*"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "monthlyPrice" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "commissionPercent" : {
+            "type" : "number",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "code", "commissionPercent", "monthlyPrice", "name" ]
       },
       "ResolveReportRequest" : {
         "type" : "object",
@@ -14112,6 +15564,74 @@
           }
         }
       },
+      "SubscriptionView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "planId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE", "FAILED", "EXPIRED" ]
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "commissionPercent" : {
+            "type" : "number"
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "periodEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "paidAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PageResponseRetainerView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RetainerView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PageResponseQuoteView" : {
         "type" : "object",
         "properties" : {
@@ -14397,6 +15917,51 @@
           }
         }
       },
+      "GratuityView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorName" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TIP", "BONUS" ]
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "PAID", "FAILED" ]
+          },
+          "paidAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "PageResponseGigView" : {
         "type" : "object",
         "properties" : {
@@ -14573,6 +16138,90 @@
           }
         }
       },
+      "PageResponseWithdrawalView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WithdrawalView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseWalletEntryView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WalletEntryView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "WalletEntryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CREDIT_RELEASE", "WITHDRAWAL_HOLD", "WITHDRAWAL_RETURN" ]
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "withdrawalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "PageResponseApplicationView" : {
         "type" : "object",
         "properties" : {
@@ -14609,7 +16258,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "BOOKING", "CAMPAIGN" ]
+            "enum" : [ "BOOKING", "CAMPAIGN", "GRATUITY" ]
           },
           "bookingId" : {
             "type" : "string",
@@ -15050,6 +16699,23 @@
           }
         }
       },
+      "MySubscriptionView" : {
+        "type" : "object",
+        "properties" : {
+          "current" : {
+            "$ref" : "#/components/schemas/SubscriptionView"
+          },
+          "next" : {
+            "$ref" : "#/components/schemas/SubscriptionView"
+          },
+          "effectiveCommissionPercent" : {
+            "type" : "number"
+          },
+          "standardCommissionPercent" : {
+            "type" : "number"
+          }
+        }
+      },
       "FavoriteIdsView" : {
         "type" : "object",
         "properties" : {
@@ -15103,7 +16769,7 @@
           },
           "sourceType" : {
             "type" : "string",
-            "enum" : [ "BRIEF", "JOB", "GIG", "QUOTE" ]
+            "enum" : [ "BRIEF", "JOB", "GIG", "QUOTE", "RETAINER" ]
           }
         }
       },
@@ -15581,6 +17247,77 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AdminBriefView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "BrandSubscriptionRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "brandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "planId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE", "FAILED", "EXPIRED" ]
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "commissionPercent" : {
+            "type" : "number"
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "periodEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PageResponseBrandSubscriptionRow" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BrandSubscriptionRow"
             }
           },
           "page" : {

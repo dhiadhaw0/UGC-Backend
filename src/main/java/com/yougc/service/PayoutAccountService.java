@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Onboarding Stripe Connect (Express) des créateurs. Un créateur sans compte {@code payouts_enabled} ne peut pas
+ * Onboarding Stripe Connect (Express) des créateurs. Un créateur sans compte {@code payouts_enabled} (et qui n'a pas choisi le portefeuille) ne peut pas
  * être proposé ni invité (désactivable avec le paramètre {@code require_payout_account}).
  */
 @Service
@@ -100,7 +100,9 @@ public class PayoutAccountService {
         if (!requirePayoutAccount()) {
             return new HashSet<>(creatorIds);
         }
-        return new HashSet<>(accounts.findPayableCreatorIds(creatorIds));
+        Set<UUID> payable = new HashSet<>(accounts.findPayableCreatorIds(creatorIds));
+        payable.addAll(accounts.findWalletModeCreatorIds(creatorIds)); // portefeuille : payé sans compte Stripe
+        return payable;
     }
 
     private boolean requirePayoutAccount() {

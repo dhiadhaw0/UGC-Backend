@@ -55,13 +55,20 @@ public class PaymentService {
     private final IdempotencyService idempotency;
     private final EscrowService escrow;
     private final CampaignPaymentService campaignPayments;
+    private final GratuityService gratuities;
+    private final SubscriptionService subscriptions;
     private final ApplicationEventPublisher events;
+    private final CommissionService commission;
     private final Clock clock;
 
     public PaymentService(PaymentRepository payments, PaymentSplitRepository splits, RefundRepository refunds,
                           BookingService bookings, CreatorProfileService creatorProfiles, PaymentGateways gateways,
                           LedgerService ledger, PaymentStateMachine machine, IdempotencyService idempotency,
-                          EscrowService escrow, CampaignPaymentService campaignPayments, ApplicationEventPublisher events, Clock clock) {
+                          EscrowService escrow, CampaignPaymentService campaignPayments, GratuityService gratuities,
+                          ApplicationEventPublisher events, Clock clock, CommissionService commission,
+                          SubscriptionService subscriptions) {
+        this.commission = commission;
+        this.subscriptions = subscriptions;
         this.payments = payments;
         this.splits = splits;
         this.refunds = refunds;
@@ -73,6 +80,7 @@ public class PaymentService {
         this.idempotency = idempotency;
         this.escrow = escrow;
         this.campaignPayments = campaignPayments;
+        this.gratuities = gratuities;
         this.events = events;
         this.clock = clock;
     }
@@ -108,8 +116,14 @@ public class PaymentService {
             throw new ConflictException("BOOKING_NOT_READY_FOR_PAYMENT",
                     "Every member must accept (and the booking must be PENDING) before it can be paid");
         }
+        // Le taux est lu ici, une fois, et gelé sur le paiement : la libération ne relit jamais le réglage.
+        BigDecimal percent = commission.percentFor(info.brandId());
+        BigDecimal fee = commission.feeOf(info.totalCost(), info.currency(), percent);
+        if (fee.compareTo(info.platformFee()) != 0) {
+            bookings.syncPlatformFee(bookingId, fee); // la marque a changé de formule depuis la réservation
+        }
         Payment payment = payments.saveAndFlush(new Payment(bookingId, info.brandId(), info.totalCost(),
-                info.platformFee(), info.currency()));
+                fee, info.currency()).withFeePercent(percent));
         PaymentGateway gateway = gateways.active();
         PaymentSession pi = gateway.createPayment(Cents.of(payment.getAmount(), payment.getCurrency()), payment.getCurrency(),
                 "booking_" + bookingId,
@@ -156,6 +170,14 @@ public class PaymentService {
             campaignPayments.onFunded(payment); // dépôt d'une campagne UGC : une part par créateur de campagne
             return;
         }
+        if (payment.getGratuityId() != null) {
+            gratuities.onFunded(payment); // pourboire / bonus : une part, libérée aussitôt
+            return;
+        }
+        if (payment.getSubscriptionId() != null) {
+            subscriptions.onFunded(payment); // abonnement de la marque : période activée, argent à la plateforme
+            return;
+        }
 
         List<MemberShare> shares = bookings.acceptedShares(payment.getBookingId());
         splits.saveAll(shares.stream()
@@ -183,6 +205,12 @@ public class PaymentService {
             Payment locked = payments.findByIdForUpdate(id).orElseThrow();
             if (locked.getStatus() == PaymentStatus.PENDING) {
                 machine.transition(locked, PaymentStatus.FAILED);
+                if (locked.getGratuityId() != null) {
+                    gratuities.onFailed(locked);
+                }
+                if (locked.getSubscriptionId() != null) {
+                    subscriptions.onFailed(locked);
+                }
             }
         });
     }
