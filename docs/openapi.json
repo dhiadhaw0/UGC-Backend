@@ -1449,6 +1449,44 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/admin-role" : {
+      "put" : {
+        "tags" : [ "admin" ],
+        "summary" : "Change le rôle d'un administrateur (SUPER seulement ; jamais le sien)",
+        "operationId" : "changeAdminRole",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeAdminRoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/subscription-plans/{planId}" : {
       "put" : {
         "tags" : [ "Subscriptions" ],
@@ -1587,6 +1625,44 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PromoCodeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/production-types/{id}" : {
+      "put" : {
+        "tags" : [ "admin" ],
+        "summary" : "Modifie un type de production, ses modes de réservation, ses rôles par défaut ou l'active / désactive",
+        "operationId" : "updateProductionType",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionTypeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionTypeView"
                 }
               }
             }
@@ -1742,6 +1818,44 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/campaign-sizes/{id}" : {
+      "put" : {
+        "tags" : [ "admin" ],
+        "summary" : "Modifie une taille de campagne : budget, volumes de livrables, rôles prédéfinis",
+        "operationId" : "updateCampaignSize",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CampaignSizeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CampaignSizeView"
+                }
+              }
+            }
           }
         }
       }
@@ -6783,6 +6897,81 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/suspend" : {
+      "post" : {
+        "tags" : [ "admin" ],
+        "summary" : "Suspend un compte (motif obligatoire) : l'accès est coupé tout de suite",
+        "operationId" : "suspendUser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspendUserRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/reactivate" : {
+      "post" : {
+        "tags" : [ "admin" ],
+        "summary" : "Réactive un compte suspendu",
+        "operationId" : "reactivateUser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReactivateUserRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/ugc/campaign-creators/{id}/refund" : {
       "post" : {
         "tags" : [ "admin" ],
@@ -6964,6 +7153,55 @@
         }
       }
     },
+    "/api/v1/admin/production-types" : {
+      "get" : {
+        "tags" : [ "admin" ],
+        "summary" : "Tous les types de production, actifs ou non",
+        "operationId" : "adminProductionTypes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProductionTypeView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "admin" ],
+        "summary" : "Crée un type de production (modes de réservation et rôles par défaut compris)",
+        "operationId" : "createProductionType",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductionTypeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductionTypeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/files/{id}/rescan" : {
       "post" : {
         "tags" : [ "admin" ],
@@ -7089,6 +7327,35 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AdminCreatorView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/creators/verify-batch" : {
+      "post" : {
+        "tags" : [ "admin" ],
+        "summary" : "Valide ou rejette plusieurs créateurs (50 au plus) : chacun est traité à part, le résultat est détaillé",
+        "operationId" : "verifyCreatorsInBatch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatchVerifyCreatorsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchVerifyCreatorsResult"
                 }
               }
             }
@@ -7234,6 +7501,35 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TeamView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/admins" : {
+      "post" : {
+        "tags" : [ "admin" ],
+        "summary" : "Crée un compte administrateur avec son rôle (SUPER seulement)",
+        "operationId" : "createAdministrator",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateAdministratorRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserDetail"
                 }
               }
             }
@@ -8574,6 +8870,25 @@
         }
       }
     },
+    "/api/v1/creators/me/performance" : {
+      "get" : {
+        "tags" : [ "performance" ],
+        "summary" : "Performance du créateur : missions, gains nets par mois, avis et résultats de ses contenus de campagne",
+        "operationId" : "creatorPerformance",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatorPerformanceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/creators/me/job-applications" : {
       "get" : {
         "tags" : [ "jobs" ],
@@ -9288,6 +9603,25 @@
         }
       }
     },
+    "/api/v1/brands/me/performance" : {
+      "get" : {
+        "tags" : [ "performance" ],
+        "summary" : "Performance de la marque : dépenses, historique mensuel, avis et comparaison des campagnes UGC (ROI, CPM, engagement)",
+        "operationId" : "brandPerformance",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BrandPerformanceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brands/me/favorites" : {
       "get" : {
         "tags" : [ "brand collections" ],
@@ -9760,6 +10094,108 @@
         }
       }
     },
+    "/api/v1/admin/users" : {
+      "get" : {
+        "tags" : [ "admin" ],
+        "summary" : "Recherche de comptes (texte libre sur e-mail, nom, société ; filtres type et état)",
+        "operationId" : "searchUsers",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR", "ADMIN" ]
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SUSPENDED", "DELETED" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Zero-based page index (0..N)",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The size of the page to be returned",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "description" : "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAdminUserRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}" : {
+      "get" : {
+        "tags" : [ "admin" ],
+        "summary" : "Détail d'un compte et historique de ses changements d'état",
+        "operationId" : "userDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/support/tickets" : {
       "get" : {
         "tags" : [ "support" ],
@@ -9820,6 +10256,28 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseSupportTicketSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings" : {
+      "get" : {
+        "tags" : [ "admin" ],
+        "summary" : "Paramètres métier avec leur valeur actuelle (l'écriture reste PUT /admin/settings/{key})",
+        "operationId" : "listSettings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SettingEntry"
+                  }
                 }
               }
             }
@@ -9960,6 +10418,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseAdminPaymentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/me" : {
+      "get" : {
+        "tags" : [ "admin" ],
+        "summary" : "Mon rôle d'administration et les rubriques du back-office qu'il ouvre",
+        "operationId" : "adminSelf",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSelfView"
                 }
               }
             }
@@ -10228,6 +10705,28 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseAdminCreatorView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/campaign-sizes" : {
+      "get" : {
+        "tags" : [ "admin" ],
+        "summary" : "Tailles de campagne S / M / L (lecture d'administration)",
+        "operationId" : "adminCampaignSizes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CampaignSizeView"
+                  }
                 }
               }
             }
@@ -12985,6 +13484,112 @@
         },
         "required" : [ "shares" ]
       },
+      "ChangeAdminRoleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "SUPER", "SUPPORT", "FINANCE", "MODERATION" ]
+          }
+        },
+        "required" : [ "role" ]
+      },
+      "AdminUserDetail" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "userType" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR", "ADMIN" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SUSPENDED", "DELETED" ]
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "adminRole" : {
+            "type" : "string",
+            "enum" : [ "SUPER", "SUPPORT", "FINANCE", "MODERATION" ]
+          },
+          "emailVerified" : {
+            "type" : "boolean"
+          },
+          "lastLoginAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "verificationStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED" ]
+          },
+          "brandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserStatusEntry"
+            }
+          }
+        }
+      },
+      "UserStatusEntry" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fromStatus" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SUSPENDED", "DELETED" ]
+          },
+          "toStatus" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SUSPENDED", "DELETED" ]
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "actorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "actorEmail" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "SubscriptionPlanUpdateRequest" : {
         "type" : "object",
         "properties" : {
@@ -13214,6 +13819,126 @@
           }
         }
       },
+      "DefaultRoleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "required" : {
+            "type" : "boolean"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "role" ]
+      },
+      "ProductionTypeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          },
+          "complexity" : {
+            "type" : "string",
+            "enum" : [ "SIMPLE", "STANDARD", "ADVANCED" ]
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "bookingModes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BUILD", "SUGGEST", "CURATED" ]
+            },
+            "minItems" : 1
+          },
+          "defaultRoles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DefaultRoleRequest"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "active", "bookingModes", "category", "complexity", "defaultRoles", "name" ]
+      },
+      "DefaultRoleView" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "required" : {
+            "type" : "boolean"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ProductionTypeView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
+          },
+          "complexity" : {
+            "type" : "string",
+            "enum" : [ "SIMPLE", "STANDARD", "ADVANCED" ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "campaign" : {
+            "type" : "boolean"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "bookingModes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BUILD", "SUGGEST", "CURATED" ]
+            }
+          },
+          "defaultRoles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DefaultRoleView"
+            }
+          }
+        }
+      },
       "WithholdingExemptionRequest" : {
         "type" : "object",
         "properties" : {
@@ -13420,6 +14145,138 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "CampaignSizeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "minBudget" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "maxBudget" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "minPhotos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          },
+          "maxPhotos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          },
+          "minVideos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          },
+          "maxVideos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "currency" : {
+            "type" : "string",
+            "maxLength" : 3,
+            "minLength" : 3
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SizeRoleRequest"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "maxBudget", "minBudget", "roles" ]
+      },
+      "SizeRoleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "role" ]
+      },
+      "CampaignSizeView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "size" : {
+            "type" : "string",
+            "enum" : [ "S", "M", "L" ]
+          },
+          "minBudget" : {
+            "type" : "number"
+          },
+          "maxBudget" : {
+            "type" : "number"
+          },
+          "minPhotos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxPhotos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minVideos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxVideos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SizeRoleView"
+            }
+          }
+        }
+      },
+      "SizeRoleView" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -15925,6 +16782,27 @@
         },
         "required" : [ "reference" ]
       },
+      "SuspendUserRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "ReactivateUserRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        }
+      },
       "RemoveCreatorRequest" : {
         "type" : "object",
         "properties" : {
@@ -16120,6 +16998,68 @@
         },
         "required" : [ "decision" ]
       },
+      "BatchVerifyCreatorsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "creatorIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "creatorIds", "decision" ]
+      },
+      "BatchVerifyCreatorsResult" : {
+        "type" : "object",
+        "properties" : {
+          "succeeded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BatchVerifyOutcome"
+            }
+          }
+        }
+      },
+      "BatchVerifyOutcome" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ok" : {
+            "type" : "boolean"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED" ]
+          }
+        }
+      },
       "CuratedTeamRequest" : {
         "type" : "object",
         "properties" : {
@@ -16149,6 +17089,36 @@
           }
         },
         "required" : [ "members", "name" ]
+      },
+      "CreateAdministratorRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(?=.*[A-Za-z])(?=.*\\d).{8,72}$"
+          },
+          "firstName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "lastName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "SUPER", "SUPPORT", "FINANCE", "MODERATION" ]
+          }
+        },
+        "required" : [ "email", "password", "role" ]
       },
       "TaxonomyView" : {
         "type" : "object",
@@ -16770,64 +17740,6 @@
           }
         }
       },
-      "DefaultRoleView" : {
-        "type" : "object",
-        "properties" : {
-          "role" : {
-            "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
-          },
-          "required" : {
-            "type" : "boolean"
-          },
-          "quantity" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "ProductionTypeView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "category" : {
-            "type" : "string",
-            "enum" : [ "PHOTO_PRODUCTION", "VIDEO_PRODUCTION", "PODCAST_INTERVIEW", "UGC_CONTENT", "EVENT_COVERAGE", "CAMPAIGN_PRODUCTION" ]
-          },
-          "complexity" : {
-            "type" : "string",
-            "enum" : [ "SIMPLE", "STANDARD", "ADVANCED" ]
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "campaign" : {
-            "type" : "boolean"
-          },
-          "active" : {
-            "type" : "boolean"
-          },
-          "bookingModes" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "enum" : [ "BUILD", "SUGGEST", "CURATED" ]
-            }
-          },
-          "defaultRoles" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DefaultRoleView"
-            }
-          }
-        }
-      },
       "OnboardingChecklist" : {
         "type" : "object",
         "properties" : {
@@ -17367,6 +18279,106 @@
           }
         }
       },
+      "BookingCounts" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "active" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "completed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cancelled" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "disputed" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "CreatorPerformanceView" : {
+        "type" : "object",
+        "properties" : {
+          "bookings" : {
+            "$ref" : "#/components/schemas/BookingCounts"
+          },
+          "ugcCampaignsDone" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "net" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          },
+          "rating" : {
+            "$ref" : "#/components/schemas/PerformanceRating"
+          },
+          "monthly" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMonth"
+            }
+          },
+          "ugcViews" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ugcEngagementRate" : {
+            "type" : "number"
+          }
+        }
+      },
+      "PerformanceMoney" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          }
+        }
+      },
+      "PerformanceMonth" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PerformanceRating" : {
+        "type" : "object",
+        "properties" : {
+          "average" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "PageResponseApplicationView" : {
         "type" : "object",
         "properties" : {
@@ -17690,66 +18702,6 @@
           }
         }
       },
-      "CampaignSizeView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "size" : {
-            "type" : "string",
-            "enum" : [ "S", "M", "L" ]
-          },
-          "minBudget" : {
-            "type" : "number"
-          },
-          "maxBudget" : {
-            "type" : "number"
-          },
-          "minPhotos" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "maxPhotos" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "minVideos" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "maxVideos" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "currency" : {
-            "type" : "string"
-          },
-          "roles" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/SizeRoleView"
-            }
-          }
-        }
-      },
-      "SizeRoleView" : {
-        "type" : "object",
-        "properties" : {
-          "role" : {
-            "type" : "string",
-            "enum" : [ "PHOTOGRAPHER", "VIDEOGRAPHER", "MODEL", "MUA", "STYLIST", "DA", "AUDIO", "EDITOR", "PRODUCER", "UGC_CREATOR", "STUDIO", "MARKETING_STRATEGIST", "COMMUNITY_MANAGER", "COPYWRITER", "GRAPHIC_DESIGNER", "MOTION_DESIGNER", "SEO_SPECIALIST", "PAID_ADS", "PR_INFLUENCE" ]
-          },
-          "quantity" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
       "CalendarItemView" : {
         "type" : "object",
         "properties" : {
@@ -17893,6 +18845,95 @@
             "type" : "number"
           },
           "standardCommissionPercent" : {
+            "type" : "number"
+          }
+        }
+      },
+      "BrandPerformanceView" : {
+        "type" : "object",
+        "properties" : {
+          "bookings" : {
+            "$ref" : "#/components/schemas/BookingCounts"
+          },
+          "ugcCampaigns" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "spend" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          },
+          "rating" : {
+            "$ref" : "#/components/schemas/PerformanceRating"
+          },
+          "monthly" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMonth"
+            }
+          },
+          "campaigns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CampaignPerformanceRow"
+            }
+          },
+          "averageRoi" : {
+            "type" : "number"
+          }
+        }
+      },
+      "CampaignPerformanceRow" : {
+        "type" : "object",
+        "properties" : {
+          "campaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SETUP", "MATCHING", "ACTIVE", "REVIEWING", "COMPLETED", "CANCELLED" ]
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "budgetTotal" : {
+            "type" : "number"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "creatorsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "creatorsReporting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "engagementRate" : {
+            "type" : "number"
+          },
+          "reportedSpend" : {
+            "type" : "number"
+          },
+          "cpm" : {
+            "type" : "number"
+          },
+          "roi" : {
+            "type" : "number"
+          },
+          "reachAchievedPercent" : {
             "type" : "number"
           }
         }
@@ -18146,6 +19187,89 @@
           }
         }
       },
+      "AdminUserRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "userType" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR", "ADMIN" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SUSPENDED", "DELETED" ]
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "adminRole" : {
+            "type" : "string",
+            "enum" : [ "SUPER", "SUPPORT", "FINANCE", "MODERATION" ]
+          },
+          "emailVerified" : {
+            "type" : "boolean"
+          },
+          "lastLoginAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PageResponseAdminUserRow" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminUserRow"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SettingEntry" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "PageResponseAdminReportView" : {
         "type" : "object",
         "properties" : {
@@ -18261,6 +19385,28 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "AdminSelfView" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "SUPER", "SUPPORT", "FINANCE", "MODERATION" ]
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },

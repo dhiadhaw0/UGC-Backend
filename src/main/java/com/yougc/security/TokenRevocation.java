@@ -36,6 +36,15 @@ public class TokenRevocation {
         }
     }
 
+    /** Lève la révocation (compte réactivé) : la personne peut se reconnecter sans attendre l'expiration de l'inscription. */
+    public void clear(UUID userId) {
+        try {
+            redis.delete(PREFIX + userId);
+        } catch (RuntimeException e) {
+            log.warn("Could not clear the revocation of user {}: {}", userId, e.getMessage());
+        }
+    }
+
     public boolean isRevoked(String subject) {
         try {
             return Boolean.TRUE.equals(redis.hasKey(PREFIX + subject));

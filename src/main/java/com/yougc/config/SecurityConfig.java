@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yougc.exception.ApiError;
 import com.yougc.security.RateLimitFilter;
 import com.yougc.security.RateLimiter;
+import com.yougc.security.AdminScopeFilter;
 import com.yougc.security.RevokedSubjectFilter;
 import com.yougc.security.TokenRevocation;
+import com.yougc.service.AdminRoles;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -66,7 +68,8 @@ public class SecurityConfig {
                                                    AccessDeniedHandler accessDeniedHandler,
                                                    JwtAuthenticationConverter jwtAuthenticationConverter,
                                                    RateLimiter rateLimiter, RateLimitProperties rateLimitProperties,
-                                                   ObjectMapper mapper, TokenRevocation tokenRevocation) throws Exception {
+                                                   ObjectMapper mapper, TokenRevocation tokenRevocation,
+                                                   AdminRoles adminRoles) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable) // API stateless, pas de cookie de session
                 .cors(Customizer.withDefaults())
@@ -91,6 +94,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole("ADMIN") // métriques : jamais publiques (health et info le sont plus haut)
                         .anyRequest().authenticated())
                 .addFilterAfter(new RevokedSubjectFilter(tokenRevocation, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new AdminScopeFilter(adminRoles, mapper), RevokedSubjectFilter.class)
                 .addFilterAfter(new RateLimitFilter(rateLimiter, rateLimitProperties, mapper), BearerTokenAuthenticationFilter.class)
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(jwtAuthenticationConverter))

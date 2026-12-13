@@ -1,11 +1,14 @@
 package com.yougc.controller;
 
+import com.yougc.dto.AdminUserDtos.BatchVerifyCreatorsRequest;
+import com.yougc.dto.AdminUserDtos.BatchVerifyCreatorsResult;
 import com.yougc.dto.Commands.VerifyCreatorRequest;
 import com.yougc.dto.Commands.WithholdingExemptionRequest;
 import com.yougc.dto.PageResponse;
 import com.yougc.dto.Views.AdminCreatorView;
 import com.yougc.enums.VerificationStatus;
 import com.yougc.security.CurrentUser;
+import com.yougc.service.CreatorBatchVerificationService;
 import com.yougc.service.CreatorVerificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,9 +34,11 @@ import java.util.UUID;
 public class AdminCreatorController {
 
     private final CreatorVerificationService verification;
+    private final CreatorBatchVerificationService batch;
 
-    public AdminCreatorController(CreatorVerificationService verification) {
+    public AdminCreatorController(CreatorVerificationService verification, CreatorBatchVerificationService batch) {
         this.verification = verification;
+        this.batch = batch;
     }
 
     @GetMapping
@@ -47,6 +52,12 @@ public class AdminCreatorController {
     @Operation(summary = "Valide (VERIFIED) ou rejette (REJECTED) un créateur")
     public AdminCreatorView verify(@PathVariable UUID id, @Valid @RequestBody VerifyCreatorRequest request) {
         return verification.decide(id, request.decision(), CurrentUser.id(), request.reason());
+    }
+
+    @PostMapping("/verify-batch")
+    @Operation(summary = "Valide ou rejette plusieurs créateurs (50 au plus) : chacun est traité à part, le résultat est détaillé")
+    public BatchVerifyCreatorsResult verifyCreatorsInBatch(@Valid @RequestBody BatchVerifyCreatorsRequest request) {
+        return batch.verify(request, CurrentUser.id());
     }
 
     @PutMapping("/{id}/withholding-exemption")
