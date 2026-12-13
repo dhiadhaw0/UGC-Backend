@@ -34,6 +34,7 @@ class AdminScopesTest {
         for (AdminRole role : AdminRole.values()) {
             assertThat(ok(role, "GET", "/me")).as(role.name()).isTrue();
             assertThat(ok(role, "GET", "/dashboard")).as(role.name()).isTrue();
+            assertThat(ok(role, "GET", "/home")).as("home " + role.name()).isTrue();
         }
     }
 
@@ -59,12 +60,14 @@ class AdminScopesTest {
         assertThat(ok(AdminRole.FINANCE, "POST", "/users/123/suspend")).isFalse();
         assertThat(ok(AdminRole.FINANCE, "PUT", "/settings/x")).isFalse();
         assertThat(ok(AdminRole.FINANCE, "GET", "/audit-logs")).isFalse();
+        assertThat(ok(AdminRole.FINANCE, "POST", "/content/testimonials")).isFalse();
     }
 
     @Test
     void moderationVerifiesAndSuspendsButNeverTouchesMoney() {
         assertThat(ok(AdminRole.MODERATION, "POST", "/creators/verify-batch")).isTrue();
         assertThat(ok(AdminRole.MODERATION, "POST", "/reports/1/resolve")).isTrue();
+        assertThat(ok(AdminRole.MODERATION, "POST", "/content/testimonials")).isTrue();
         assertThat(ok(AdminRole.MODERATION, "POST", "/users/123/suspend")).isTrue();
         assertThat(ok(AdminRole.MODERATION, "GET", "/payments")).isFalse();
         assertThat(ok(AdminRole.MODERATION, "PUT", "/creators/123/withholding-exemption")).isFalse();

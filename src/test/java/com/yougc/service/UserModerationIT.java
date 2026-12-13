@@ -43,7 +43,10 @@ class UserModerationIT extends AbstractApiTest {
         getJson("/api/v1/admin/payments", moderation.accessToken()).andExpect(status().isForbidden());
         getJson("/api/v1/admin/users", support.accessToken()).andExpect(status().isOk());
         getJson("/api/v1/admin/audit-logs", support.accessToken()).andExpect(status().isForbidden());
-        getJson("/api/v1/admin/settings", root.accessToken()).andExpect(status().is4xxClientError()); // rubrique SUPER (pas de lecture : voir le catalogue)
+        // les paramètres se lisent depuis l'item 26 (GET /admin/settings) : rubrique réservée au SUPER
+        getJson("/api/v1/admin/settings", root.accessToken()).andExpect(status().isOk());
+        getJson("/api/v1/admin/settings", finance.accessToken()).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_SCOPE_FORBIDDEN"));
 
         JsonNode me = body(getJson("/api/v1/admin/me", finance.accessToken()).andExpect(status().isOk()));
         assertThat(me.get("role").asText()).isEqualTo("FINANCE");

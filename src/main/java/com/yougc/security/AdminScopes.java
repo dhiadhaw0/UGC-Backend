@@ -43,6 +43,7 @@ public final class AdminScopes {
     static {
         rule(null, "/me", AdminRole.values());
         rule(null, "/dashboard", AdminRole.values());
+        rule(null, "/home", AdminRole.values());
 
         rule(null, "/admins/**", AdminRole.SUPER);
         rule("GET", "/users", AdminRole.SUPER, AdminRole.SUPPORT, AdminRole.MODERATION);

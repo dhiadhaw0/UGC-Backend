@@ -1765,6 +1765,63 @@
         }
       }
     },
+    "/api/v1/admin/content/testimonials/{testimonialId}" : {
+      "put" : {
+        "tags" : [ "content" ],
+        "summary" : "Modifie un témoignage (la langue ne change pas)",
+        "operationId" : "updateTestimonial",
+        "parameters" : [ {
+          "name" : "testimonialId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TestimonialRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TestimonialAdminView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "content" ],
+        "summary" : "Supprime un témoignage",
+        "operationId" : "deleteTestimonial",
+        "parameters" : [ {
+          "name" : "testimonialId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/admin/content/pages/{pageId}" : {
       "put" : {
         "tags" : [ "content" ],
@@ -7412,6 +7469,55 @@
         }
       }
     },
+    "/api/v1/admin/content/testimonials" : {
+      "get" : {
+        "tags" : [ "content" ],
+        "summary" : "Tous les témoignages, publiés ou non",
+        "operationId" : "adminTestimonials",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TestimonialAdminView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "content" ],
+        "summary" : "Crée un témoignage (422 TESTIMONIAL_CONSENT_REQUIRED si publié sans accord confirmé ; 422 TESTIMONIAL_PHOTO_INVALID si la photo n'est pas un lien https)",
+        "operationId" : "createTestimonial",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TestimonialRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TestimonialAdminView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/content/pages" : {
       "get" : {
         "tags" : [ "content" ],
@@ -8948,6 +9054,25 @@
         }
       }
     },
+    "/api/v1/creators/me/home" : {
+      "get" : {
+        "tags" : [ "creator-home" ],
+        "summary" : "Accueil du créateur : marques ayant consulté son profil (anonyme, au-dessus d'un seuil) et délai habituel de validation",
+        "operationId" : "creatorHome",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatorHomeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/creators/me/gigs" : {
       "get" : {
         "tags" : [ "gigs" ],
@@ -9168,6 +9293,55 @@
                   "items" : {
                     "$ref" : "#/components/schemas/ContractTemplateView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/testimonials" : {
+      "get" : {
+        "tags" : [ "content" ],
+        "summary" : "Témoignages publiés (public) : langue demandée ou, à défaut, français ; 6 au plus",
+        "operationId" : "publicTestimonials",
+        "parameters" : [ {
+          "name" : "language",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TestimonialView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/stats" : {
+      "get" : {
+        "tags" : [ "content" ],
+        "summary" : "Chiffres de confiance de l'accueil (public) : créateurs vérifiés, projets livrés, fonds passés par le séquestre par devise ; une valeur à zéro est omise",
+        "operationId" : "publicStats",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStatsView"
                 }
               }
             }
@@ -9615,6 +9789,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BrandPerformanceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/me/home" : {
+      "get" : {
+        "tags" : [ "brand-home" ],
+        "summary" : "Accueil de la marque : ce qui l'attend, prochaine échéance, fonds en séquestre, campagne en cours et meilleur contenu",
+        "operationId" : "brandHome",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BrandHomeView"
                 }
               }
             }
@@ -10504,6 +10697,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/home" : {
+      "get" : {
+        "tags" : [ "admin-home" ],
+        "summary" : "Accueil de l'administrateur : alertes (SUPER), finance, modération ou support selon son rôle, et courbes de croissance",
+        "operationId" : "adminHome",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminHomeView"
                 }
               }
             }
@@ -14049,6 +14261,99 @@
           },
           "active" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "TestimonialRequest" : {
+        "type" : "object",
+        "properties" : {
+          "language" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(fr|en|ar)$"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR" ]
+          },
+          "authorName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "authorLabel" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "quote" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "photoUrl" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "consentConfirmed" : {
+            "type" : "boolean"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "authorName", "kind", "language", "quote" ]
+      },
+      "TestimonialAdminView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR" ]
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "authorLabel" : {
+            "type" : "string"
+          },
+          "quote" : {
+            "type" : "string"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          },
+          "consentConfirmed" : {
+            "type" : "boolean"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -18406,6 +18711,19 @@
           }
         }
       },
+      "CreatorHomeView" : {
+        "type" : "object",
+        "properties" : {
+          "profileViewsLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "estimatedValidationDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "EarningItem" : {
         "type" : "object",
         "properties" : {
@@ -18663,6 +18981,64 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "TestimonialView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "BRAND", "CREATOR" ]
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "authorLabel" : {
+            "type" : "string"
+          },
+          "quote" : {
+            "type" : "string"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          },
+          "language" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PublicStatsMoney" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          }
+        }
+      },
+      "PublicStatsView" : {
+        "type" : "object",
+        "properties" : {
+          "verifiedCreators" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deliveredProjects" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "securedFunds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicStatsMoney"
+            }
           }
         }
       },
@@ -18935,6 +19311,183 @@
           },
           "reachAchievedPercent" : {
             "type" : "number"
+          }
+        }
+      },
+      "BrandHomeView" : {
+        "type" : "object",
+        "properties" : {
+          "todo" : {
+            "$ref" : "#/components/schemas/BrandTodoCounts"
+          },
+          "nextDeadline" : {
+            "$ref" : "#/components/schemas/HomeNextDeadline"
+          },
+          "escrow" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          },
+          "escrowPayments" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "liveCampaign" : {
+            "$ref" : "#/components/schemas/HomeLiveCampaign"
+          },
+          "bestContent" : {
+            "$ref" : "#/components/schemas/HomeBestContent"
+          }
+        }
+      },
+      "BrandTodoCounts" : {
+        "type" : "object",
+        "properties" : {
+          "deliveriesToReview" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentsToReview" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "applicationsToReview" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "quotesOffered" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bookingsToPay" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contractsToSign" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "meetingsNext24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "HomeBestContent" : {
+        "type" : "object",
+        "properties" : {
+          "campaignId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "campaignName" : {
+            "type" : "string"
+          },
+          "campaignCreatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "creatorName" : {
+            "type" : "string"
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "engagementRate" : {
+            "type" : "number"
+          },
+          "postUrl" : {
+            "type" : "string"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HomeLiveCampaign" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SETUP", "MATCHING", "ACTIVE", "REVIEWING", "COMPLETED", "CANCELLED" ]
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "budgetTotal" : {
+            "type" : "number"
+          },
+          "committedAmount" : {
+            "type" : "number"
+          },
+          "committedPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "budgetAlert" : {
+            "type" : "boolean"
+          },
+          "creatorsExpected" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "creatorsDelivered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "creatorsReporting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "roi" : {
+            "type" : "number"
+          },
+          "engagementRate" : {
+            "type" : "number"
+          }
+        }
+      },
+      "HomeNextDeadline" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MEETING", "MILESTONE", "TASK", "SHOOT" ]
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bookingTitle" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -19406,6 +19959,307 @@
             "type" : "array",
             "items" : {
               "type" : "string"
+            }
+          }
+        }
+      },
+      "AdminHomeAlerts" : {
+        "type" : "object",
+        "properties" : {
+          "withdrawalsPending" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "disputesOver48h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "filesScanStuck" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "filesScanError" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ledgerUnbalanced" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminHomeCheck" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "ok" : {
+            "type" : "boolean"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "differences" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          }
+        }
+      },
+      "AdminHomeDocuments" : {
+        "type" : "object",
+        "properties" : {
+          "commissionInvoices" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "payoutStatements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "withholdingCertificates" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminHomeFinance" : {
+        "type" : "object",
+        "properties" : {
+          "escrow" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          },
+          "withdrawalsToPay" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "withdrawalsToPayTotals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          },
+          "documentsThisMonth" : {
+            "$ref" : "#/components/schemas/AdminHomeDocuments"
+          },
+          "refundsLast30Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "refundsLast30DaysTotals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          },
+          "reconciliation" : {
+            "$ref" : "#/components/schemas/AdminHomeReconciliation"
+          }
+        }
+      },
+      "AdminHomeGrowth" : {
+        "type" : "object",
+        "properties" : {
+          "signups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminHomeSignupDay"
+            }
+          },
+          "paymentVolume" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminHomeVolumeSeries"
+            }
+          },
+          "topBrands" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminHomeTopBrand"
+            }
+          },
+          "topCreators" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminHomeTopCreator"
+            }
+          }
+        }
+      },
+      "AdminHomeModeration" : {
+        "type" : "object",
+        "properties" : {
+          "creatorsPending" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reportsOpen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usersSuspendedLast7Days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "disputesOpen" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminHomeReconciliation" : {
+        "type" : "object",
+        "properties" : {
+          "consistent" : {
+            "type" : "boolean"
+          },
+          "checks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminHomeCheck"
+            }
+          }
+        }
+      },
+      "AdminHomeSignupDay" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "brands" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "creators" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminHomeSupport" : {
+        "type" : "object",
+        "properties" : {
+          "ticketsAwaitingReply" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mediationsOpen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "averageFirstResponseHours" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "firstResponseSamples" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminHomeTopBrand" : {
+        "type" : "object",
+        "properties" : {
+          "brandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "payments" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "volume" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PerformanceMoney"
+            }
+          }
+        }
+      },
+      "AdminHomeTopCreator" : {
+        "type" : "object",
+        "properties" : {
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "releasedShares" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ratingAvg" : {
+            "type" : "number"
+          },
+          "ratingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AdminHomeView" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "SUPER", "SUPPORT", "FINANCE", "MODERATION" ]
+          },
+          "alerts" : {
+            "$ref" : "#/components/schemas/AdminHomeAlerts"
+          },
+          "finance" : {
+            "$ref" : "#/components/schemas/AdminHomeFinance"
+          },
+          "moderation" : {
+            "$ref" : "#/components/schemas/AdminHomeModeration"
+          },
+          "support" : {
+            "$ref" : "#/components/schemas/AdminHomeSupport"
+          },
+          "growth" : {
+            "$ref" : "#/components/schemas/AdminHomeGrowth"
+          }
+        }
+      },
+      "AdminHomeVolumeDay" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminHomeVolumeSeries" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminHomeVolumeDay"
             }
           }
         }

@@ -22,6 +22,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -86,6 +87,9 @@ public class Creator extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status", nullable = false)
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
 
     /** Exonéré de la retenue à la source (décidé par l'admin, sur justificatif). */
     @Column(name = "withholding_exempt", nullable = false)
@@ -188,6 +192,13 @@ public class Creator extends BaseEntity {
     /** Appelé uniquement par {@code CreatorVerificationStateMachine}. */
     public void applyVerificationStatus(VerificationStatus status) {
         this.verificationStatus = status;
+        if (status == VerificationStatus.VERIFIED && this.verifiedAt == null) {
+            this.verifiedAt = Instant.now(); // première validation seulement : base de l'estimation du délai
+        }
+    }
+
+    public Instant getVerifiedAt() {
+        return verifiedAt;
     }
 
     /** Note moyenne et nombre d'avis (recalculés par ReviewService). */
