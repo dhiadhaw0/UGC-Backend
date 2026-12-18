@@ -17,6 +17,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -97,6 +101,18 @@ public class WalletController {
     public PageResponse<WithdrawalView> adminWithdrawals(@RequestParam(required = false) WithdrawalStatus status,
                                                          @ParameterObject Pageable pageable) {
         return wallet.adminList(CurrentUser.actor(), status, pageable);
+    }
+
+    @GetMapping("/admin/withdrawals/export")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Export CSV des retraits (au plus 5 000 lignes, filtre status facultatif) ; le numéro de compte n'y figure qu'en 4 derniers caractères")
+    public ResponseEntity<byte[]> exportWithdrawals(@RequestParam(required = false) WithdrawalStatus status) {
+        byte[] csv = wallet.adminExportCsv(CurrentUser.actor(), status);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("withdrawals.csv").build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(csv);
     }
 
     @PostMapping("/admin/withdrawals/{withdrawalId}/paid")

@@ -22,6 +22,8 @@ public interface ProfileMapper {
 
     BrandView toView(Brand brand);
 
+    @Mapping(target = "coverUrl", ignore = true)
+    @Mapping(target = "withCover", ignore = true) // méthode de la vue (copie avec couverture), pas une propriété
     CreatorSummaryView toSummary(Creator creator);
 
     PortfolioItemView toView(CreatorPortfolioItem item);

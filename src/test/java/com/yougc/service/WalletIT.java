@@ -14,6 +14,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -143,6 +145,25 @@ class WalletIT extends AbstractPaymentTest {
     }
 
     @Test
+    void theAdminExportsWithdrawalsAsCsvWithoutTheFullAccountNumber() throws Exception {
+        Scenario s = walletScenario();
+        Account admin = adminAccount();
+        bankAccount(s.videographer);
+        String id = withdraw(s.videographer, "100.00", "wd-csv").get("id").asText();
+
+        var response = getJson("/api/v1/admin/withdrawals/export?status=REQUESTED", admin.accessToken()).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("withdrawals.csv")))
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
+        String csv = response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(response.getContentType()).startsWith("text/csv");
+        assertThat(csv).startsWith("id,createdAt,decidedAt,status,creator,amount,currency,holder,bank,accountLast4,reference,note");
+        assertThat(csv).contains(id).contains("REQUESTED").contains("8831");
+        assertThat(csv).as("jamais le numéro complet dans un fichier qui circule").doesNotContain("TN5910006035183598478831");
+        getJson("/api/v1/admin/withdrawals/export", s.videographer.accessToken()).andExpect(status().isForbidden());
+    }
+
+    @Test
     void aWithdrawalHoldsTheAmountAndTheAdminMarksItPaid() throws Exception {
         Scenario s = walletScenario();
         Account admin = adminAccount();
@@ -151,6 +172,7 @@ class WalletIT extends AbstractPaymentTest {
         JsonNode w = withdraw(s.videographer, "100.00", "wd-1");
 
         assertThat(w.get("status").asText()).isEqualTo("REQUESTED");
+        assertThat(notifications(admin.userId(), "WITHDRAWAL_REQUESTED")).as("l'admin est prévenu de la demande").isEqualTo(1);
         assertThat(w.get("accountLast4").asText()).isEqualTo("8831");
         assertThat(w.has("accountNumber") && !w.get("accountNumber").isNull()).as("le créateur ne relit jamais le numéro").isFalse();
         JsonNode view = body(getJson(BASE, s.videographer.accessToken()));

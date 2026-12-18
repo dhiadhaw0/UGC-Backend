@@ -22,6 +22,7 @@ import com.yougc.exception.ConflictException;
 import com.yougc.exception.ResourceNotFoundException;
 import com.yougc.util.AesGcmCipher;
 import com.yougc.util.Currencies;
+import com.yougc.util.CsvReport;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -237,7 +238,20 @@ public class WalletService {
                         VALUES (:creator, 'WITHDRAWAL_HOLD', :amount, :currency, :withdrawal, 'Withdrawal request')""")
                 .param("creator", creatorId).param("amount", amount.negate()).param("currency", currency)
                 .param("withdrawal", id).update();
+        notifyFinanceAdmins(id, amount, currency);
         return withdrawal(id, false);
+    }
+
+    /** Prévient les administrateurs qui traitent les retraits (SUPER, FINANCE ; pas de rôle enregistré = SUPER). */
+    private void notifyFinanceAdmins(UUID withdrawalId, BigDecimal amount, String currency) {
+        List<UUID> admins = jdbc.sql("""
+                        SELECT id FROM users
+                        WHERE user_type = 'ADMIN' AND status = 'ACTIVE' AND (admin_role IS NULL OR admin_role IN ('SUPER', 'FINANCE'))""")
+                .query(UUID.class).list();
+        String detail = amount.toPlainString() + " " + currency;
+        for (UUID admin : admins) {
+            notifications.notify(admin, NotificationType.WITHDRAWAL_REQUESTED, detail, Map.of("withdrawalId", withdrawalId.toString()));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -282,6 +296,34 @@ public class WalletService {
         List<WithdrawalView> content = list.param("limit", pageable.getPageSize()).param("offset", pageable.getOffset())
                 .query((rs, i) -> mapWithdrawal(rs, true)).list();
         return page(content, pageable, total);
+    }
+
+    /** Nombre maximal de lignes d'un export (au-delà, filtrer par statut). */
+    static final int EXPORT_LIMIT = 5000;
+
+    /**
+     * Export CSV des retraits pour la comptabilité. Le numéro de compte n'y figure <b>jamais</b> en clair (4 derniers
+     * caractères seulement) : un fichier téléchargé circule, la file d'administration est le seul endroit qui le montre.
+     */
+    @Transactional(readOnly = true)
+    public byte[] adminExportCsv(Actor actor, WithdrawalStatus status) {
+        requireAdmin(actor);
+        String where = status == null ? "" : " WHERE w.status = :status";
+        var list = jdbc.sql(WITHDRAWAL_SELECT + where + " ORDER BY w.created_at, w.id LIMIT :limit");
+        if (status != null) {
+            list.param("status", status.name());
+        }
+        List<WithdrawalView> rows = list.param("limit", EXPORT_LIMIT).query((rs, i) -> mapWithdrawal(rs, false)).list();
+        CsvReport csv = new CsvReport();
+        csv.row(List.of("id", "createdAt", "decidedAt", "status", "creator", "amount", "currency", "holder", "bank", "accountLast4",
+                "reference", "note"));
+        for (WithdrawalView w : rows) {
+            csv.row(List.of(w.id().toString(), CsvReport.number(w.createdAt()), CsvReport.number(w.decidedAt()), w.status().name(),
+                    CsvReport.number(w.creatorName()), CsvReport.number(w.amount()), w.currency(), CsvReport.number(w.holderName()),
+                    CsvReport.number(w.bankName()), CsvReport.number(w.accountLast4()), CsvReport.number(w.reference()),
+                    CsvReport.number(w.adminNote())));
+        }
+        return csv.bytes();
     }
 
     /** Le virement a été fait hors plateforme : la référence (obligatoire) permet de le retrouver au relevé bancaire. */

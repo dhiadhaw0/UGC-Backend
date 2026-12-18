@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +20,10 @@ public interface QuoteRepository extends JpaRepository<Quote, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select q from Quote q where q.id = :id")
     Optional<Quote> findByIdForUpdate(@Param("id") UUID id);
+
+    /** Offres encore {@code OFFERED} dont la validité est passée (à passer à {@code EXPIRED}). */
+    @Query("select q.id from Quote q where q.status = com.yougc.enums.QuoteStatus.OFFERED and q.offerExpiresAt <= :now")
+    List<UUID> findOverdueOfferIds(@Param("now") Instant now);
 
     Page<Quote> findByBrandId(UUID brandId, Pageable pageable);
 

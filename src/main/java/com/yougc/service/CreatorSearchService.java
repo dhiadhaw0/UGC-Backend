@@ -40,10 +40,12 @@ public class CreatorSearchService {
 
     private final CreatorRepository creators;
     private final ProfileMapper mapper;
+    private final CreatorCovers covers;
 
-    public CreatorSearchService(CreatorRepository creators, ProfileMapper mapper) {
+    public CreatorSearchService(CreatorRepository creators, ProfileMapper mapper, CreatorCovers covers) {
         this.creators = creators;
         this.mapper = mapper;
+        this.covers = covers;
     }
 
     /** Seuls les créateurs VERIFIED et non supprimés sont visibles. */
@@ -51,7 +53,7 @@ public class CreatorSearchService {
     public PageResponse<CreatorSummaryView> search(CreatorSearchCriteria criteria, Pageable pageable) {
         Pageable safe = PageRequests.sanitize(pageable, SORTABLE, Sort.by(Sort.Direction.DESC, "ratingAvg"), "id");
         Page<Creator> page = creators.findAll(toSpecification(criteria), safe);
-        return PageResponse.from(page, mapper::toSummary);
+        return covers.attach(PageResponse.from(page, mapper::toSummary));
     }
 
     static Specification<Creator> toSpecification(CreatorSearchCriteria c) {

@@ -201,6 +201,12 @@ public final class NotificationTemplates {
         TEXTS.put(NotificationType.REFERRAL_REWARDED, new Text(
                 "Parrainage récompensé", "Une commission réduite s'applique à vos prochains paiements. Voyez « Offres et parrainage ».",
                 "Referral rewarded", "A reduced commission applies to your next payments. See \"Offers and referrals\"."));
+        TEXTS.put(NotificationType.QUOTE_EXPIRED, new Text(
+                "Offre expirée", "La validité de l'offre pour « {detail} » est dépassée. Le créateur peut en faire une nouvelle.",
+                "Offer expired", "The offer for \"{detail}\" is no longer valid. The creator can send a new one."));
+        TEXTS.put(NotificationType.WITHDRAWAL_REQUESTED, new Text(
+                "Retrait à traiter", "Un créateur demande un retrait. Consultez la file « Retraits ». {detail}",
+                "Withdrawal to process", "A creator requested a withdrawal. See the \"Withdrawals\" queue. {detail}"));
         TEXTS.put(NotificationType.GIG_ORDER_RECEIVED, new Text(
                 "Nouvelle commande", "Une marque a commandé votre service. Le paiement suit, puis la production peut démarrer. {detail}",
                 "New order", "A brand ordered your service. Payment follows, then production can start. {detail}"));
@@ -344,6 +350,10 @@ public final class NotificationTemplates {
                 "ردّ الفريق على طلبك «{detail}»."});
         AR.put(NotificationType.REFERRAL_REWARDED, new String[]{"تمت مكافأة الإحالة",
                 "تُطبَّق عمولة مخفّضة على دفعاتك القادمة. راجع «العروض والإحالة»."});
+        AR.put(NotificationType.QUOTE_EXPIRED, new String[]{"انتهت صلاحية العرض",
+                "انتهت صلاحية العرض الخاص بـ «{detail}». يمكن للمبدع تقديم عرض جديد."});
+        AR.put(NotificationType.WITHDRAWAL_REQUESTED, new String[]{"طلب سحب بانتظار المعالجة",
+                "طلب أحد المبدعين سحبًا. راجع قائمة «السحوبات». {detail}"});
         AR.put(NotificationType.GIG_ORDER_RECEIVED, new String[]{"طلب جديد",
                 "طلبت علامة تجارية خدمتك. يلي ذلك الدفع ثم يبدأ الإنتاج. {detail}"});
         AR.put(NotificationType.QUOTE_REQUESTED, new String[]{"طلب عرض سعر",

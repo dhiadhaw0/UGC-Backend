@@ -10287,6 +10287,35 @@
         }
       }
     },
+    "/api/v1/admin/withdrawals/export" : {
+      "get" : {
+        "tags" : [ "Wallet" ],
+        "summary" : "Export CSV des retraits (au plus 5 000 lignes, filtre status facultatif) ; le numéro de compte n'y figure qu'en 4 derniers caractères",
+        "operationId" : "exportWithdrawals",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "REQUESTED", "PAID", "REJECTED", "CANCELLED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users" : {
       "get" : {
         "tags" : [ "admin" ],
@@ -18416,6 +18445,9 @@
           "verificationStatus" : {
             "type" : "string",
             "enum" : [ "PENDING", "VERIFIED", "REJECTED" ]
+          },
+          "coverUrl" : {
+            "type" : "string"
           }
         }
       },

@@ -26,9 +26,14 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +47,7 @@ import java.util.stream.Collectors;
 @Service
 public class QuoteService {
 
+    private static final Logger log = LoggerFactory.getLogger(QuoteService.class);
     private static final Set<String> SORTABLE = Set.of("createdAt", "price");
     private static final int DEFAULT_VALID_DAYS = 7;
 
@@ -56,11 +62,12 @@ public class QuoteService {
     private final NotificationService notifications;
     private final IdempotencyService idempotency;
     private final Clock clock;
+    private final TransactionTemplate tx;
 
     public QuoteService(QuoteRepository quotes, CreatorRepository creators, BrandProfileService brands,
                         CreatorProfileService creatorProfiles, MarketplaceViews views, MarketplaceStateMachines machines,
                         DirectBookingService directBookings, ChatService chat, NotificationService notifications,
-                        IdempotencyService idempotency, Clock clock) {
+                        IdempotencyService idempotency, Clock clock, TransactionTemplate tx) {
         this.quotes = quotes;
         this.creators = creators;
         this.brands = brands;
@@ -72,6 +79,7 @@ public class QuoteService {
         this.notifications = notifications;
         this.idempotency = idempotency;
         this.clock = clock;
+        this.tx = tx;
     }
 
     @Transactional
@@ -128,6 +136,42 @@ public class QuoteService {
                             Map.of("quoteId", quoteId.toString(), "bookingId", booking.getId().toString()));
                     return viewOf(quote);
                 });
+    }
+
+    /**
+     * Passe à {@code EXPIRED} les offres dont la validité est dépassée (lues déjà « expirées » par {@link #view}, mais
+     * restées {@code OFFERED} en base) et prévient les deux parties. Une transaction par devis : un échec n'arrête pas
+     * les autres. @return nombre de devis expirés.
+     */
+    public int expireOverdue() {
+        Instant now = clock.instant();
+        List<UUID> ids = tx.execute(s -> quotes.findOverdueOfferIds(now));
+        int done = 0;
+        for (UUID id : ids == null ? List.<UUID>of() : ids) {
+            try {
+                if (Boolean.TRUE.equals(tx.execute(s -> expireOne(id, now)))) {
+                    done++;
+                }
+            } catch (RuntimeException e) {
+                log.error("Could not expire quote {}: {}", id, e.getMessage());
+            }
+        }
+        return done;
+    }
+
+    private boolean expireOne(UUID quoteId, Instant now) {
+        Quote quote = quotes.findByIdForUpdate(quoteId).orElse(null);
+        // relu sous verrou : le créateur a pu rechiffrer, ou la marque accepter, depuis la lecture de la liste
+        if (quote == null || !quote.offerExpiredAt(now)) {
+            return false;
+        }
+        machines.transition(quote, QuoteStatus.EXPIRED);
+        quotes.flush();
+        Map<String, Object> data = Map.of("quoteId", quoteId.toString());
+        notifications.notify(brands.userIdOfBrand(quote.getBrandId()), NotificationType.QUOTE_EXPIRED, quote.getTitle(), data);
+        creators.findById(quote.getCreatorId())
+                .ifPresent(c -> notifications.notify(c.getUserId(), NotificationType.QUOTE_EXPIRED, quote.getTitle(), data));
+        return true;
     }
 
     /** Le créateur décline une demande ou une offre ; la marque décline l'offre reçue. */

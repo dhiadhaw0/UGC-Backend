@@ -9,10 +9,12 @@ import com.yougc.enums.GigStatus;
 import com.yougc.enums.JobStatus;
 import com.yougc.enums.QuoteStatus;
 import com.yougc.exception.IllegalStateTransitionException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Seule classe autorisée à changer le statut d'une mission, d'une candidature, d'un service au forfait ou d'un devis.
@@ -22,9 +24,17 @@ import java.util.Set;
  * Service      DRAFT → ACTIVE ⇄ PAUSED ; DRAFT | ACTIVE | PAUSED → ARCHIVED
  * Devis        REQUESTED → OFFERED ⇄ (nouvelle offre) ; OFFERED → ACCEPTED | EXPIRED ; REQUESTED | OFFERED → DECLINED | WITHDRAWN
  * </pre>
+ * Chaque transition écrit une ligne dans {@code marketplace_status_history} (ajout seul), dans la transaction de l'appelant :
+ * si le changement est annulé, la ligne l'est aussi. La ligne ne dit pas qui a agi : la classe ne connaît que l'entité.
  */
 @Component
 public class MarketplaceStateMachines {
+
+    private final JdbcClient jdbc;
+
+    public MarketplaceStateMachines(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
 
     private static final Map<JobStatus, Set<JobStatus>> JOBS = Map.of(
             JobStatus.OPEN, Set.of(JobStatus.CLOSED, JobStatus.FILLED, JobStatus.CANCELLED),
@@ -76,27 +86,45 @@ public class MarketplaceStateMachines {
         if (!canTransition(job.getStatus(), to)) {
             throw new IllegalStateTransitionException("JobPost", job.getStatus(), to);
         }
+        JobStatus from = job.getStatus();
         job.applyStatus(to);
+        record("JOB", job.getId(), from, to);
     }
 
     public void transition(JobApplication application, ApplicationStatus to) {
         if (!canTransition(application.getStatus(), to)) {
             throw new IllegalStateTransitionException("JobApplication", application.getStatus(), to);
         }
+        ApplicationStatus from = application.getStatus();
         application.applyStatus(to);
+        record("APPLICATION", application.getId(), from, to);
     }
 
     public void transition(Gig gig, GigStatus to) {
         if (!canTransition(gig.getStatus(), to)) {
             throw new IllegalStateTransitionException("Gig", gig.getStatus(), to);
         }
+        GigStatus from = gig.getStatus();
         gig.applyStatus(to);
+        record("GIG", gig.getId(), from, to);
     }
 
     public void transition(Quote quote, QuoteStatus to) {
         if (!canTransition(quote.getStatus(), to)) {
             throw new IllegalStateTransitionException("Quote", quote.getStatus(), to);
         }
+        QuoteStatus from = quote.getStatus();
         quote.applyStatus(to);
+        record("QUOTE", quote.getId(), from, to);
+    }
+
+    private void record(String entityType, UUID entityId, Enum<?> from, Enum<?> to) {
+        if (entityId == null) {
+            return; // entité pas encore enregistrée : rien à historiser
+        }
+        jdbc.sql("""
+                        INSERT INTO marketplace_status_history (entity_type, entity_id, from_status, to_status)
+                        VALUES (:type, :id, :from, :to)""")
+                .param("type", entityType).param("id", entityId).param("from", from.name()).param("to", to.name()).update();
     }
 }

@@ -26,6 +26,19 @@ class ContentIT extends AbstractApiTest {
     }
 
     @Test
+    void thePrivacyPolicyMentionsProfileViewsAndTestimonialsOnce() throws Exception {
+        JsonNode fr = body(getJson("/api/v1/content/pages/LEGAL/PRIVACY?language=fr", null).andExpect(status().isOk()));
+        String french = fr.get("body").asText();
+        assertThat(french).contains("## 7. Consultations de profil et témoignages").contains("3 marques");
+        assertThat(french.split("## 7\\. Consultations de profil et témoignages", -1)).as("ajoutée une seule fois").hasSize(2);
+        assertThat(french).as("le texte d'origine reste en place").contains("## 6. Sécurité");
+
+        JsonNode en = body(getJson("/api/v1/content/pages/LEGAL/PRIVACY?language=en", null).andExpect(status().isOk()));
+        assertThat(en.get("body").asText()).contains("## 7. Profile views and testimonials").contains("3 brands")
+                .contains("## 6. Security");
+    }
+
+    @Test
     void legalTextsAreReadableWithoutAnAccountAndFallBackToFrench() throws Exception {
         JsonNode terms = body(getJson("/api/v1/content/pages/LEGAL/TERMS?language=fr", null).andExpect(status().isOk()));
         assertThat(terms.get("language").asText()).isEqualTo("fr");

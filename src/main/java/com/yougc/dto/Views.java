@@ -32,7 +32,13 @@ public final class Views {
                                      Set<CreativeRole> secondaryRoles, String location, String country,
                                      BudgetTier budgetTier, BigDecimal rateMin, BigDecimal rateMax, String currency,
                                      boolean available, Integer experienceYears, BigDecimal ratingAvg,
-                                     int ratingCount, CreatorTier tier, VerificationStatus verificationStatus) {
+                                     int ratingCount, CreatorTier tier, VerificationStatus verificationStatus,
+                                     String coverUrl) {
+        /** Même résumé avec une couverture (la première image saine du portfolio, absente sinon). */
+        public CreatorSummaryView withCover(String cover) {
+            return new CreatorSummaryView(id, displayName, username, primaryRole, secondaryRoles, location, country, budgetTier,
+                    rateMin, rateMax, currency, available, experienceYears, ratingAvg, ratingCount, tier, verificationStatus, cover);
+        }
     }
 
     public record CreatorView(UUID id, String displayName, String username, String bio, CreativeRole primaryRole,

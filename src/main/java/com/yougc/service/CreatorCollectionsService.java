@@ -62,11 +62,13 @@ public class CreatorCollectionsService {
     private final BookingMemberRepository bookingMembers;
     private final ProfileMapper mapper;
     private final Clock clock;
+    private final CreatorCovers covers;
 
     public CreatorCollectionsService(BrandProfileService brands, CreatorRepository creators,
                                      CreatorFavoriteRepository favorites, CreatorListRepository lists,
                                      CreatorListMemberRepository members, CreatorViewingRepository viewings,
-                                     BookingMemberRepository bookingMembers, ProfileMapper mapper, Clock clock) {
+                                     BookingMemberRepository bookingMembers, ProfileMapper mapper, Clock clock,
+                                     CreatorCovers covers) {
         this.brands = brands;
         this.creators = creators;
         this.favorites = favorites;
@@ -76,6 +78,7 @@ public class CreatorCollectionsService {
         this.bookingMembers = bookingMembers;
         this.mapper = mapper;
         this.clock = clock;
+        this.covers = covers;
     }
 
     // ------------------------------------------------------------------ favoris
@@ -87,7 +90,7 @@ public class CreatorCollectionsService {
                 PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 50),
                         Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"))));
         Map<UUID, Creator> byId = creatorsById(page.stream().map(CreatorFavorite::getCreatorId).toList());
-        return PageResponse.from(page, f -> mapper.toSummary(byId.get(f.getCreatorId())));
+        return covers.attach(PageResponse.from(page, f -> mapper.toSummary(byId.get(f.getCreatorId()))));
     }
 
     @Transactional(readOnly = true)
@@ -177,7 +180,7 @@ public class CreatorCollectionsService {
                 PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 50),
                         Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"))));
         Map<UUID, Creator> byId = creatorsById(page.stream().map(CreatorListMember::getCreatorId).toList());
-        return PageResponse.from(page, m -> mapper.toSummary(byId.get(m.getCreatorId())));
+        return covers.attach(PageResponse.from(page, m -> mapper.toSummary(byId.get(m.getCreatorId()))));
     }
 
     /** Idempotent. */
@@ -223,8 +226,8 @@ public class CreatorCollectionsService {
         List<UUID> ids = viewings.findByBrandIdOrderByViewedAtDesc(brands.brandIdOf(userId)).stream()
                 .limit(MAX_RECENT).map(CreatorViewing::getCreatorId).toList();
         Map<UUID, Creator> byId = creatorsById(ids);
-        return ids.stream().map(byId::get).filter(c -> c != null && c.getVerificationStatus() == VerificationStatus.VERIFIED && !c.isDeleted())
-                .map(mapper::toSummary).toList();
+        return covers.attach(ids.stream().map(byId::get).filter(c -> c != null && c.getVerificationStatus() == VerificationStatus.VERIFIED && !c.isDeleted())
+                .map(mapper::toSummary).toList());
     }
 
     // ------------------------------------------------------------------ recommandations
@@ -252,7 +255,7 @@ public class CreatorCollectionsService {
         PageRequest top = PageRequest.of(0, MAX_RECOMMENDED);
         List<Creator> found = roles.isEmpty() ? creators.topRated(excluded, top)
                 : creators.recommendedForRoles(roles, excluded, top);
-        return found.stream().map(mapper::toSummary).toList();
+        return covers.attach(found.stream().map(mapper::toSummary).toList());
     }
 
     // ------------------------------------------------------------------ utilitaires

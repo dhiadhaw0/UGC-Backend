@@ -37,6 +37,47 @@ class CreatorDiscoveryIT extends AbstractPaymentTest {
         return ids(body(getJson("/api/v1/creators?size=50&" + query, brand.accessToken()).andExpect(status().isOk())).get("content"));
     }
 
+    // ------------------------------------------------------------------ couverture
+
+    private void portfolioItem(UUID creator, String key, String mediaType, int position, String scanStatus) {
+        jdbc.update("INSERT INTO files (owner_id, storage_key, mime_type, size_bytes, purpose, scan_status) VALUES (?, ?, ?, 10, 'PORTFOLIO', ?)",
+                testData.userIdOf(creator), key, "IMAGE".equals(mediaType) ? "image/png" : "video/mp4", scanStatus);
+        jdbc.update("INSERT INTO creator_portfolio_items (creator_id, media_url, storage_key, media_type, position) VALUES (?, ?, ?, ?, ?)",
+                creator, "https://cdn.test/" + key, key, mediaType, position);
+    }
+
+    private JsonNode searchCard(Account brand, String marker, UUID creator) throws Exception {
+        JsonNode content = body(getJson("/api/v1/creators?size=50&q=" + marker, brand.accessToken()).andExpect(status().isOk())).get("content");
+        for (JsonNode n : content) {
+            if (n.get("id").asText().equals(creator.toString())) {
+                return n;
+            }
+        }
+        throw new AssertionError("creator not found in search results");
+    }
+
+    @Test
+    void theCoverIsTheFirstCleanImageOfThePortfolioAndNeverAVideoOrAnUnscannedFile() throws Exception {
+        Account brand = registerBrand("Atlas");
+        String m = "cv" + UUID.randomUUID().toString().substring(0, 8);
+        UUID withCover = creator("PHOTOGRAPHER", 4.5, 3, true, true);
+        UUID noImage = creator("PHOTOGRAPHER", 4.4, 3, true, true);
+        for (UUID id : List.of(withCover, noImage)) {
+            jdbc.update("UPDATE creators SET bio = ? WHERE id = ?", "Bio " + m, id);
+        }
+        String k = UUID.randomUUID().toString();
+        portfolioItem(withCover, k + "-infected", "IMAGE", 0, "INFECTED"); // jamais
+        portfolioItem(withCover, k + "-pending", "IMAGE", 1, "PENDING");   // pas encore analysé : jamais
+        portfolioItem(withCover, k + "-video", "VIDEO", 2, "CLEAN");       // pas de vignette de vidéo
+        portfolioItem(withCover, k + "-second", "IMAGE", 4, "CLEAN");
+        portfolioItem(withCover, k + "-first", "IMAGE", 3, "CLEAN");       // la première image saine dans l'ordre du créateur
+        portfolioItem(noImage, k + "-only-video", "VIDEO", 0, "CLEAN");
+
+        assertThat(searchCard(brand, m, withCover).get("coverUrl").asText()).isEqualTo("https://cdn.test/" + k + "-first");
+        JsonNode without = searchCard(brand, m, noImage);
+        assertThat(without.path("coverUrl").isMissingNode() || without.get("coverUrl").isNull()).isTrue();
+    }
+
     // ------------------------------------------------------------------ recherche avancée
 
     @Test

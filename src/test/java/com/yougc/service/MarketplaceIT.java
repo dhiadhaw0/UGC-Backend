@@ -10,12 +10,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.dao.DataAccessException;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Missions et candidatures, services au forfait, devis : chacun aboutit à une réservation directe payable. */
 class MarketplaceIT extends AbstractPaymentTest {
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private QuoteService quoteService;
 
     private Account verifiedCreator(String role, double rate) {
         return accountOfCreator(testData.verified(role, "STANDARD", "Paris", rate, 4.5));
@@ -410,6 +416,85 @@ class MarketplaceIT extends AbstractPaymentTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OFFERED"));
         perform(MockMvcRequestBuilders.post("/api/v1/quotes/" + id + "/accept").header("Idempotency-Key", "q2"), brand.accessToken(), null)
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void theExpiryJobMakesAnOverdueOfferDefinitiveNotifiesBothSidesAndKeepsAHistory() throws Exception {
+        Account creator = verifiedCreator("VIDEOGRAPHER", 300);
+        Account brand = registerBrand("Acme");
+        String id = requestQuote(brand, creator).get("id").asText();
+        postJson("/api/v1/quotes/" + id + "/offer", creator.accessToken(), Map.of("price", 350, "deliveryDays", 5, "validDays", 1))
+                .andExpect(status().isOk());
+        assertThat(quoteStatusInDatabase(id)).isEqualTo("OFFERED");
+
+        clock.advance(Duration.ofDays(2));
+        quoteService.expireOverdue();
+
+        assertThat(quoteStatusInDatabase(id)).as("le statut est définitif en base, plus seulement calculé à la lecture").isEqualTo("EXPIRED");
+        assertThat(notificationCount(brand.userId(), "QUOTE_EXPIRED")).isEqualTo(1);
+        assertThat(notificationCount(creator.userId(), "QUOTE_EXPIRED")).isEqualTo(1);
+        assertThat(quoteHistory(id)).containsExactly("REQUESTED>OFFERED", "OFFERED>EXPIRED");
+
+        quoteService.expireOverdue(); // rejoué : rien de plus (un devis déjà expiré n'est plus sélectionné)
+        assertThat(notificationCount(brand.userId(), "QUOTE_EXPIRED")).isEqualTo(1);
+        assertThat(quoteHistory(id)).hasSize(2);
+        // l'expiration est définitive : accepter reste refusé, une nouvelle offre est impossible depuis EXPIRED
+        perform(MockMvcRequestBuilders.post("/api/v1/quotes/" + id + "/accept").header("Idempotency-Key", "exp"), brand.accessToken(), null)
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void theExpiryJobLeavesARenewedOfferAlone() throws Exception {
+        Account creator = verifiedCreator("VIDEOGRAPHER", 300);
+        Account brand = registerBrand("Acme");
+        String id = requestQuote(brand, creator).get("id").asText();
+        postJson("/api/v1/quotes/" + id + "/offer", creator.accessToken(), Map.of("price", 350, "deliveryDays", 5, "validDays", 1))
+                .andExpect(status().isOk());
+        clock.advance(Duration.ofDays(2));
+        postJson("/api/v1/quotes/" + id + "/offer", creator.accessToken(), Map.of("price", 340, "deliveryDays", 5, "validDays", 7))
+                .andExpect(status().isOk());
+
+        quoteService.expireOverdue();
+
+        assertThat(quoteStatusInDatabase(id)).isEqualTo("OFFERED");
+        assertThat(notificationCount(brand.userId(), "QUOTE_EXPIRED")).isZero();
+    }
+
+    @Test
+    void everyStatusChangeOfAJobAndItsApplicationsIsRecordedAndNeverRewritten() throws Exception {
+        Account brand = registerBrand("Acme");
+        Account chosen = verifiedCreator("VIDEOGRAPHER", 300);
+        Account other = verifiedCreator("VIDEOGRAPHER", 320);
+        String jobId = createJob(brand, "Vidéo avec historique");
+        String chosenApplication = apply(chosen, jobId, 400).get("id").asText();
+        String otherApplication = apply(other, jobId, 350).get("id").asText();
+
+        hire(brand, chosenApplication, "k-" + UUID.randomUUID());
+
+        assertThat(history("JOB", jobId)).containsExactly("OPEN>FILLED");
+        assertThat(history("APPLICATION", chosenApplication)).containsExactly("SUBMITTED>ACCEPTED");
+        assertThat(history("APPLICATION", otherApplication)).containsExactly("SUBMITTED>REJECTED");
+        assertThatThrownBy(() -> jdbc.update("UPDATE marketplace_status_history SET to_status = 'OPEN' WHERE entity_id = ?", UUID.fromString(jobId)))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("append-only");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM marketplace_status_history WHERE entity_id = ?", UUID.fromString(jobId)))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    private String quoteStatusInDatabase(String id) {
+        return jdbc.queryForObject("SELECT status FROM quotes WHERE id = ?", String.class, UUID.fromString(id));
+    }
+
+    private long notificationCount(UUID userId, String type) {
+        return jdbc.queryForObject("SELECT count(*) FROM notifications WHERE user_id = ? AND type = ?", Long.class, userId, type);
+    }
+
+    private List<String> quoteHistory(String id) {
+        return history("QUOTE", id);
+    }
+
+    private List<String> history(String type, String id) {
+        return jdbc.queryForList("SELECT from_status || '>' || to_status FROM marketplace_status_history WHERE entity_type = ? AND entity_id = ? ORDER BY changed_at, id",
+                String.class, type, UUID.fromString(id));
     }
 
     @Test
